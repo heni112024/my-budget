@@ -71,7 +71,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <form id="lf"><select id="lcat" aria-label="Limit category"></select><input id="lim" type="number" min="0" step="0.01" placeholder="Monthly limit" aria-label="Monthly limit" required><button disabled>Save limit</button></form>
 <small>Limits apply to every month. Save 0 to remove one.</small></section>
 <section><h2>Where it goes</h2><div id="cats"></div></section>
-<section><h2>Expenses</h2><ul id="list"></ul></section>
+<section><h2>Expenses</h2><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
 <script>
@@ -84,6 +84,8 @@ let month=mk(Date.now());
 $('lcat').append(...[...$('cat').options].map(o=>el('option',o.value)));
 const today=()=>mk(Date.now())+'-'+String(new Date().getDate()).padStart(2,'0');
 $('date').value=today();
+$('filter').append(...[...$('cat').options].map(o=>el('option',o.value)));
+$('filter').onchange=()=>render();
 $('month').onchange=()=>{month=$('month').value;$('date').value=month===mk(Date.now())?today():month+'-01';render()};
 function render(){
  const months=new Set([month]),now=new Date();
@@ -106,12 +108,14 @@ function render(){
   b.style.width=Math.min(100,n/(l||spent)*100)+'%';
   return[el('div',c+': '+money(n)+(l?' of '+money(l):'')+(l?(over?' (over by '+money(n-l)+')':' ('+money(l-n)+' left)'):'')),b]}));
  if(!cats.length)$('cats').textContent='Your categories will show here.';
- $('list').replaceChildren(...items.map(([id,v])=>{
+ const f=$('filter').value,shown=f?items.filter(([,v])=>v.cat===f):items;
+ $('ftot').textContent='Total: '+money(shown.reduce((s,[,v])=>s+v.amount,0))+' ('+shown.length+(shown.length===1?' expense)':' expenses)');
+ $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li'),d=el('div',v.name),x=el('button','Delete');
   d.append(el('small',v.cat+', '+new Date(v.at).toLocaleDateString()));
   x.onclick=()=>run(()=>remove(id));
   li.append(d,el('strong',money(v.amount)),x);return li}));
- if(!items.length)$('list').append(el('li','No expenses yet. Add your first one above.'));
+ if(!shown.length)$('list').append(el('li',f?'No expenses in this category for this month.':'No expenses yet. Add your first one above.'));
  const row=(cells,tag)=>{const r=el('tr');r.append(...cells.map(c=>el(tag||'td',c)));return r};
  let total=0;const chart=[];
  const rows=[...months].sort().reverse().flatMap(m=>{
