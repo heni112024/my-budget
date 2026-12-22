@@ -43,6 +43,19 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 #tiles b{display:block;font-size:1.25rem}
 .legend span{margin-right:14px;font-size:.85rem}.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
 #chart g{cursor:pointer}#chart g:hover rect{opacity:.75}
+main{padding-bottom:150px}
+body[data-view=home] [data-tab]:not([data-tab=home]),body[data-view=add] [data-tab]:not([data-tab=add]),body[data-view=dash] [data-tab]:not([data-tab=dash]),body[data-view=set] [data-tab]:not([data-tab=set]){display:none!important}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mute);font-size:.8rem;padding:6px}
+nav button[aria-current=true]{color:var(--brand);background:var(--bg)}
+#fab{position:fixed;right:18px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;font-size:2rem;padding:0;box-shadow:0 4px 14px #0006}
+body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data-view=add] #fab{display:none}
+#cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.cat{border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;cursor:pointer}
+.ring{width:66px;height:66px;margin:auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) var(--p),var(--line) 0)}
+.ring span{width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.6rem}
+:root[data-c=blue]{--brand:#1d5fc4}:root[data-c=blue][data-theme=dark]{--brand:#7db1ff}
+:root[data-c=purple]{--brand:#6b3fb5}:root[data-c=purple][data-theme=dark]{--brand:#bfa0ff}
 </style>
 </head>
 <body>
@@ -53,7 +66,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <section class="hero" id="hero">
 <div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div id="left">ETB 0</div><div id="days" style="background:#0003;border-radius:10px;padding:6px 12px;font-weight:600"></div></div>
 <div class="track"><div id="fill"></div></div>
-<div id="summary">Loading your budget…</div>
+<div id="daily" style="font-weight:600"></div><div id="summary">Loading your budget…</div>
 </section>
 <section><h2>Monthly dashboard</h2><div id="tiles"></div><div class="legend"><span style="--c:var(--brand)">Spent</span><span style="--c:var(--gold)">Saved</span><span style="--c:#e8665a">Salary (line)</span></div><div id="chart" style="overflow-x:auto"></div><div style="overflow-x:auto"><table id="dash" style="width:100%;text-align:right;white-space:nowrap;border-spacing:8px 4px"></table></div></section>
 <section><details><summary style="cursor:pointer">Change salary</summary>
@@ -75,10 +88,13 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <details style="margin-top:8px"><summary style="cursor:pointer">Set all limits at once</summary>
 <form id="bulk"><input id="bulkin" placeholder="11 amounts, separated by spaces" aria-label="All limits" required><button disabled>Save all</button></form>
 <small id="bulkmsg">Order: God, Light, WiFi, Water, House, Transport, Mobile Data, Food, Cloth/Shoes, Emergency, Saving</small></details></section>
-<section><h2>Where it goes</h2><div id="cats"></div></section>
+<section><h2>Categories</h2><div id="cats"></div></section>
 <section><details id="exp"><summary style="cursor:pointer;font-weight:600">📋 Expenses (tap to show or hide)</summary><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></details></section>
+<section data-tab="set"><h2>Look</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-color="green">Green</button><button type="button" data-color="blue">Blue</button><button type="button" data-color="purple">Purple</button><button type="button" id="dark">🌙 Dark mode</button></div></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
+<button id="fab" type="button" aria-label="Add expense">+</button>
+<nav><button data-go="home">🏠<br>Home</button><button data-go="add">➕<br>Add</button><button data-go="dash">📊<br>Dashboard</button><button data-go="set">⚙️<br>Settings</button></nav>
 <script>
 const $=i=>document.getElementById(i);
 let hide=true;
@@ -119,11 +135,16 @@ function render(){
  const limits={};
  Object.entries(data).forEach(([k,v])=>{if(k.startsWith('limit'))limits[v.cat]=v.limit});
  Object.keys(limits).forEach(c=>{if(!(limits[c]>0))delete limits[c]});
- const cats=[...new Set([...Object.keys(sums),...Object.keys(limits)])].sort((a,b)=>(sums[b]||0)-(sums[a]||0));
- $('cats').replaceChildren(...cats.flatMap(c=>{const n=sums[c]||0,l=limits[c],over=l&&n>l,b=el('div',null,over?'bar bad':l&&n>=l*.8?'bar warn':'bar');
-  b.style.width=Math.min(100,n/(l||spent)*100)+'%';
-  return[el('div',c+': '+money(n)+(l?' of '+money(l):'')+(l?(over?' (over by '+money(n-l)+')':' ('+money(l-n)+' left)'):'')),b]}));
- if(!cats.length)$('cats').textContent='Your categories will show here.';
+ $('cats').replaceChildren(...[...$('cat').options].map(o=>{
+  const c=o.value,i=c.indexOf(' '),n=sums[c]||0,l=limits[c],card=el('div',null,'cat'),ring=el('div',null,'ring');
+  ring.style.setProperty('--p',(l?Math.min(100,n/l*100):0)+'%');
+  ring.style.setProperty('--c',l&&n>l?'var(--bad)':l&&n>=l*.8?'var(--gold)':'var(--brand)');
+  ring.append(el('span',c.slice(0,i)));
+  card.append(ring,el('div',c.slice(i+1)),el('strong',l?money(Math.abs(l-n))+(n>l?' over':' left'):money(n)),el('small',l?'of '+money(l):'spent, no limit'));
+  card.onclick=()=>{$('filter').value=c;$('exp').open=true;render();$('exp').scrollIntoView({behavior:'smooth'})};
+  return card}));
+ const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].pop().value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
+ $('daily').textContent=month!==mk(t0)||!salary?'':free>0?'You can spend '+money(free/dl)+' a day'+(keep?', after keeping your saving target':''):'Nothing left to spend per day';
  const f=$('filter').value,shown=f?items.filter(([,v])=>v.cat===f):items;
  $('ftot').textContent='Total: '+money(shown.reduce((s,[,v])=>s+v.amount,0))+' ('+shown.length+(shown.length===1?' expense)':' expenses)');
  $('list').replaceChildren(...shown.map(([id,v])=>{
@@ -202,7 +223,7 @@ $('sf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('s'+month,{a
 $('lf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('limit'+$('lcat').selectedIndex,{cat:$('lcat').value,limit:+$('lim').value})))$('lim').value=''};
 let editing=null;
 function stopEdit(){editing=null;$('name').value=$('amt').value='';$('rep').checked=false;$('addbtn').textContent='Add expense';$('cancel').hidden=true}
-function edit(id){const v=data[id];editing=id;$('name').value=v.name;$('amt').value=v.amount;$('cat').value=v.cat;$('date').value=mk(v.at)+'-'+String(new Date(v.at).getDate()).padStart(2,'0');
+function edit(id){go('add');const v=data[id];editing=id;$('name').value=v.name;$('amt').value=v.amount;$('cat').value=v.cat;$('date').value=mk(v.at)+'-'+String(new Date(v.at).getDate()).padStart(2,'0');
  $('rep').checked=!!(v.bill&&data[v.bill]);$('addbtn').textContent='Save changes';$('cancel').hidden=false;$('ef').scrollIntoView({behavior:'smooth'});$('amt').focus()}
 $('cancel').onclick=stopEdit;
 $('ef').onsubmit=async e=>{e.preventDefault();const v={name:$('name').value.trim(),amount:+$('amt').value,cat:$('cat').value,at:+new Date($('date').value+'T12:00')};
@@ -222,6 +243,17 @@ function bills(){
  $('all').hidden=!all.some(([id])=>!added(id));
 }
 $('all').onclick=()=>billList().filter(([id])=>!added(id)).forEach(([id,b])=>addBill(id,b));
+function go(v){document.body.dataset.view=v;document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===v));scrollTo(0,0)}
+[['left','home'],['cats','home'],['list','home'],['ef','add'],['bills','add'],['dash','dash'],['sf','set'],['lf','set']].forEach(([i,t])=>$(i).closest('section').dataset.tab=t);
+$('out').dataset.tab='set';
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('fab').onclick=()=>{stopEdit();go('add');$('name').focus()};
+const root=document.documentElement,pref=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+root.dataset.c=pref('color')||'green';
+root.dataset.theme=pref('theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{root.dataset.c=b.dataset.color;put('color',b.dataset.color)});
+$('dark').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';put('theme',root.dataset.theme)};
+go('home');
 </script>
 </body>
 </html>
