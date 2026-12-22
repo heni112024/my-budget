@@ -51,7 +51,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button></form><small id="err" role="status">Loading…</small></section>
 <p><select id="month" aria-label="Month"></select></p>
 <section class="hero" id="hero">
-<div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div id="left">ETB 0</div>
+<div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div id="left">ETB 0</div><div id="days" style="background:#0003;border-radius:10px;padding:6px 12px;font-weight:600"></div></div>
 <div class="track"><div id="fill"></div></div>
 <div id="summary">Loading your budget…</div>
 </section>
@@ -109,6 +109,9 @@ function render(){
  const items=Object.entries(data).filter(([k,v])=>k[0]==='e'&&mk(v.at)===month).sort((a,b)=>b[1].at-a[1].at);
  const spent=items.reduce((s,[,v])=>s+v.amount,0),left=salary-spent;
  $('left').textContent=money(left);
+ const td=new Date(),n=new Date(td.getFullYear(),td.getMonth()+1,0).getDate()-td.getDate();
+ $('days').hidden=month!==mk(td);
+ $('days').textContent='📅 '+(n===0?'Last day of the month':n+(n===1?' day':' days')+' left');
  $('fill').style.width=(salary?Math.min(100,spent/salary*100):spent?100:0)+'%';
  $('hero').classList.toggle('over',left<0);
  $('summary').textContent=salary?`Spent ${money(spent)} of ${money(salary)} (${Math.round(spent/salary*100)}%)${left<0?'. You are over budget.':''}`:'Enter your salary for this month.';
