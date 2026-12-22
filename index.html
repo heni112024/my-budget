@@ -59,6 +59,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <form id="sf"><input id="sal" type="number" min="0" step="0.01" placeholder="Your salary" aria-label="Salary" required><button disabled>Save salary</button></form></section>
 <section><h2>Add an expense</h2>
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
+<input id="date" type="date" aria-label="Date of expense" required>
 <select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><button disabled>Add expense</button></form>
 <small id="msg" role="status"></small></section>
 <section><h2>Category limits</h2>
@@ -76,7 +77,9 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.te
 const mk=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 let month=mk(Date.now());
 $('lcat').append(...[...$('cat').options].map(o=>el('option',o.value)));
-$('month').onchange=()=>{month=$('month').value;render()};
+const today=()=>mk(Date.now())+'-'+String(new Date().getDate()).padStart(2,'0');
+$('date').value=today();
+$('month').onchange=()=>{month=$('month').value;$('date').value=month===mk(Date.now())?today():month+'-01';render()};
 function render(){
  const months=new Set([month]),now=new Date();
  for(let i=-12;i<=12;i++)months.add(mk(new Date(now.getFullYear(),now.getMonth()+i,1)));
@@ -156,8 +159,8 @@ show(false);
 })().catch(()=>{$('err').textContent='Could not connect. Check your internet and reload.'});
 $('sf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('s'+month,{amount:+$('sal').value})))$('sal').value=''};
 $('lf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('limit'+$('lcat').selectedIndex,{cat:$('lcat').value,limit:+$('lim').value})))$('lim').value=''};
-$('ef').onsubmit=async e=>{e.preventDefault();const v={name:$('name').value.trim(),amount:+$('amt').value,cat:$('cat').value,at:month===mk(Date.now())?Date.now():+new Date(month+'-01T12:00')};
- if(v.name&&await run(()=>save('e'+Date.now(),v))){$('name').value=$('amt').value=''}};
+$('ef').onsubmit=async e=>{e.preventDefault();const v={name:$('name').value.trim(),amount:+$('amt').value,cat:$('cat').value,at:+new Date($('date').value+'T12:00')};
+ if(v.name&&await run(()=>save('e'+Date.now(),v))){month=mk(v.at);render();$('name').value=$('amt').value=''}};
 </script>
 </body>
 </html>
