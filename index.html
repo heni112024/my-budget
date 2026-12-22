@@ -62,7 +62,11 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
 <input id="date" type="date" aria-label="Date of expense" required>
 <select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><button disabled>Add expense</button></form>
-<small id="msg" role="status"></small></section>
+<small id="msg" role="status"></small>
+<details style="margin-top:10px"><summary style="cursor:pointer">🧮 Calculator</summary>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><input id="calc" inputmode="decimal" placeholder="e.g. 120+45+30" aria-label="Calculation">
+<button type="button" data-op="+">+</button><button type="button" data-op="-">−</button><button type="button" data-op="*">×</button><button type="button" data-op="/">÷</button></div>
+<p>Total: <strong id="tot">0</strong></p><button type="button" id="use">Put total in Amount</button></details></section>
 <section><h2>Category limits</h2>
 <form id="lf"><select id="lcat" aria-label="Limit category"></select><input id="lim" type="number" min="0" step="0.01" placeholder="Monthly limit" aria-label="Monthly limit" required><button disabled>Save limit</button></form>
 <small>Limits apply to every month. Save 0 to remove one.</small></section>
@@ -158,6 +162,16 @@ show(false);
   stop=F.onSnapshot(F.collection(db,'users',user.uid,'budget'),s=>{data={};s.docs.forEach(d=>data[d.id]=d.data());ready();render()},x=>{$('msg').textContent='Could not load your data ('+x.code+').';$('summary').textContent=$('msg').textContent});
  });
 })().catch(()=>{$('err').textContent='Could not connect. Check your internet and reload.'});
+function total(){
+ const t=$('calc').value.replace(/[\s,]/g,'').replace(/[+\-*\/]$/,'');
+ if(!/^(\d+\.?\d*|\.\d+)([+\-*\/](\d+\.?\d*|\.\d+))*$/.test(t))return null;
+ const n=t.match(/[+\-]?[^+\-]+/g).reduce((s,p)=>{const sign=p[0]==='-'?-1:1,parts=p.replace(/^[+\-]/,'').split(/([*\/])/);let v=+parts[0];for(let i=1;i<parts.length;i+=2)v=parts[i]==='*'?v*parts[i+1]:v/parts[i+1];return s+sign*v},0);
+ return isFinite(n)?Math.round(n*100)/100:null}
+const showTotal=()=>{const n=total();$('tot').textContent=n===null?($('calc').value?'check your numbers':'0'):money(n)};
+$('calc').oninput=showTotal;
+$('calc').onkeydown=e=>{if(e.key==='Enter')$('use').click()};
+document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{$('calc').value+=b.dataset.op;$('calc').focus();showTotal()});
+$('use').onclick=()=>{const n=total();if(n>0){$('amt').value=n;$('calc').value='';showTotal();$('amt').focus()}};
 $('sf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('s'+month,{amount:+$('sal').value})))$('sal').value=''};
 $('lf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('limit'+$('lcat').selectedIndex,{cat:$('lcat').value,limit:+$('lim').value})))$('lim').value=''};
 $('ef').onsubmit=async e=>{e.preventDefault();const v={name:$('name').value.trim(),amount:+$('amt').value,cat:$('cat').value,at:+new Date($('date').value+'T12:00')};
