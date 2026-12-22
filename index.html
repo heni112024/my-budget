@@ -76,7 +76,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <form id="bulk"><input id="bulkin" placeholder="11 amounts, separated by spaces" aria-label="All limits" required><button disabled>Save all</button></form>
 <small id="bulkmsg">Order: God, Light, WiFi, Water, House, Transport, Mobile Data, Food, Cloth/Shoes, Emergency, Saving</small></details></section>
 <section><h2>Where it goes</h2><div id="cats"></div></section>
-<section><h2>Expenses</h2><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></section>
+<section><details id="exp"><summary style="cursor:pointer;font-weight:600">📋 Expenses (tap to show or hide)</summary><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></details></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
 <script>
