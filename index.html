@@ -44,7 +44,7 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 .legend span{margin-right:14px;font-size:.85rem}.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
 #chart g{cursor:pointer}#chart g:hover rect{opacity:.75}
 main{padding-bottom:150px}
-body[data-view=home] [data-tab]:not([data-tab=home]),body[data-view=add] [data-tab]:not([data-tab=add]),body[data-view=dash] [data-tab]:not([data-tab=dash]),body[data-view=set] [data-tab]:not([data-tab=set]){display:none!important}
+body[data-view=home] [data-tab]:not([data-tab=home]),body[data-view=add] [data-tab]:not([data-tab=add]),body[data-view=dash] [data-tab]:not([data-tab=dash]),body[data-view=set] [data-tab]:not([data-tab=set]),body[data-view=more] [data-tab]:not([data-tab=more]){display:none!important}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;background:none;color:var(--mute);font-size:.8rem;padding:6px}
 nav button[aria-current=true]{color:var(--brand);background:var(--bg)}
@@ -56,6 +56,8 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 .ring span{width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.6rem}
 :root[data-c=blue]{--brand:#1d5fc4}:root[data-c=blue][data-theme=dark]{--brand:#7db1ff}
 :root[data-c=purple]{--brand:#6b3fb5}:root[data-c=purple][data-theme=dark]{--brand:#bfa0ff}
+#lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-content:center;gap:10px;padding:20px}#lock[hidden]{display:none}.pb{height:8px;border-radius:4px;background:var(--brand)}
+@media print{nav,#fab,[data-tab]:not(#report),#login{display:none!important}#report{display:block!important}}
 </style>
 </head>
 <body>
@@ -63,6 +65,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <h1>💰 My Budget</h1>
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button></form><small id="err" role="status">Loading…</small></section>
 <p><select id="month" aria-label="Month"></select></p>
+<section data-tab="home" id="note" style="display:none"></section>
 <section class="hero" id="hero">
 <div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div id="left">ETB 0</div><div id="days" style="background:#0003;border-radius:10px;padding:6px 12px;font-weight:600"></div></div>
 <div class="track"><div id="fill"></div></div>
@@ -91,10 +94,15 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <section><h2>Categories</h2><div id="cats"></div></section>
 <section><details id="exp"><summary style="cursor:pointer;font-weight:600">📋 Expenses (tap to show or hide)</summary><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></details></section>
 <section data-tab="set"><h2>Look</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-color="green">Green</button><button type="button" data-color="blue">Blue</button><button type="button" data-color="purple">Purple</button><button type="button" id="dark">🌙 Dark mode</button></div></section>
+<section data-tab="more"><h2>Saving goals</h2><form id="gf"><input id="gn" placeholder="Goal name" required><input id="gt" type="number" min="1" placeholder="Target amount" required><input id="gd" type="month" aria-label="Target month" required><button>Add goal</button></form><ul id="goals"></ul></section>
+<section data-tab="more"><h2>Debts and loans</h2><form id="df"><select id="dt"><option value="owe">I owe</option><option value="lent">I lent</option></select><input id="dn" placeholder="Person" required><input id="da" type="number" min="1" placeholder="Amount" required><input id="dd" type="date" aria-label="Due date" required><button>Add</button></form><ul id="debts"></ul></section>
+<section data-tab="more" id="report"><h2>Monthly report</h2><ul id="rlist"></ul><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="csv">Download for Excel</button><button type="button" id="pdf">Save as PDF</button></div></section>
+<section data-tab="set"><h2>App lock and language</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><input id="pinset" type="password" inputmode="numeric" placeholder="New 4+ digit PIN"><button type="button" id="pinsave">Set PIN</button><button type="button" id="pinoff">Remove PIN</button><button type="button" id="lang">አማርኛ / English</button></div><small id="pinmsg"></small></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
 <button id="fab" type="button" aria-label="Add expense">+</button>
-<nav><button data-go="home">🏠<br>Home</button><button data-go="add">➕<br>Add</button><button data-go="dash">📊<br>Dashboard</button><button data-go="set">⚙️<br>Settings</button></nav>
+<div id="lock" hidden><h2>Enter PIN</h2><input id="pin" type="password" inputmode="numeric"><button type="button" id="unlock">Unlock</button><button type="button" id="forgot">Forgot PIN (sign out)</button><small id="lockmsg"></small></div>
+<nav><button data-go="home">🏠<br>Home</button><button data-go="add">➕<br>Add</button><button data-go="dash">📊<br>Dashboard</button><button data-go="more">🎯<br>More</button><button data-go="set">⚙️<br>Settings</button></nav>
 <script>
 const $=i=>document.getElementById(i);
 let hide=true;
@@ -164,7 +172,7 @@ function render(){
   return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv)])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
- bills();
+ bills();extra();
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -192,7 +200,7 @@ show(false);
 (async()=>{
  const base='https://www.gstatic.com/firebasejs/12.0.0/firebase-';
  const [A,U,F]=await Promise.all(['app','auth','firestore'].map(n=>import(base+n+'.js')));
- const app=A.initializeApp(config),auth=U.getAuth(app),db=F.getFirestore(app);
+ const app=A.initializeApp(config),auth=U.getAuth(app),db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
  let stop;
  $('in').onsubmit=async e=>{e.preventDefault();$('err').textContent='Signing in…';
   try{await U.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('err').textContent='Could not sign in ('+x.code+').'}};
@@ -201,7 +209,8 @@ show(false);
   if(stop)stop();stopEdit();data={};render();$('err').textContent='';show(!!user);
   if(!user)return;
   const ref=k=>F.doc(db,'users',user.uid,'budget',k);
-  save=(k,v)=>F.setDoc(ref(k),v);remove=k=>F.deleteDoc(ref(k));
+  const fail=x=>alert('Could not save ('+x.code+').');
+  save=async(k,v)=>{F.setDoc(ref(k),v).catch(fail)};remove=async k=>{F.deleteDoc(ref(k)).catch(fail)};
   stop=F.onSnapshot(F.collection(db,'users',user.uid,'budget'),s=>{data={};s.docs.forEach(d=>data[d.id]=d.data());ready();render()},x=>{$('msg').textContent='Could not load your data ('+x.code+').';$('summary').textContent=$('msg').textContent});
  });
 })().catch(()=>{$('err').textContent='Could not connect. Check your internet and reload.'});
@@ -254,6 +263,52 @@ root.dataset.theme=pref('theme')||(window.matchMedia&&matchMedia('(prefers-color
 document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{root.dataset.c=b.dataset.color;put('color',b.dataset.color)});
 $('dark').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';put('theme',root.dataset.theme)};
 go('home');
+function row2(list,id,title,sub,btns){const li=el('li'),d=el('div',title);d.append(el('small',sub));li.append(d,...btns.map(([t,f])=>{const b=el('button',t);b.type='button';b.onclick=f;return b}));$(list).append(li);return d}
+function all(p){return Object.entries(data).filter(([k])=>k.startsWith(p))}
+function monthSums(m){const s={};all('e').forEach(([,v])=>{if(mk(v.at)===m)s[v.cat]=(s[v.cat]||0)+v.amount});return s}
+function extra(){
+ ['goals','debts','rlist'].forEach(i=>$(i).replaceChildren());
+ const now=new Date();
+ all('goal').forEach(([id,g])=>{const [y,mo]=g.by.split('-'),left=Math.max(0,g.target-g.saved),n=Math.max(1,(y-now.getFullYear())*12+(mo-now.getMonth()-1)+1);
+  const d=row2('goals',id,g.name,money(g.saved)+' of '+money(g.target)+(left?', save '+money(left/n)+' a month until '+g.by:', reached 🎉'),[['+ Save',()=>{const x=+prompt('Amount to add to this goal');if(x>0)run(()=>save(id,{...g,saved:g.saved+x}))}],['✕',()=>confirm('Delete goal?')&&run(()=>remove(id))]]);
+  const b=el('div',null,'pb');b.style.width=Math.min(100,g.saved/g.target*100)+'%';d.append(b)});
+ const soon=[];
+ all('debt').sort((a,b)=>a[1].due.localeCompare(b[1].due)).forEach(([id,v])=>{const days=Math.ceil((new Date(v.due+'T23:59')-now)/864e5)-1;
+  if(days<=3)soon.push('⏰ '+v.who+(days<0?' is overdue':' is due in '+days+' day(s)'));
+  row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[['Paid ✓',()=>confirm('Mark as paid and remove?')&&run(()=>remove(id))]])});
+ const last=Math.max(0,...all('e').map(([,v])=>v.at).filter(t=>t<=Date.now()+432e5)),gap=Math.floor((Date.now()-last)/864e5);
+ if(last&&gap>=3)soon.unshift('📝 No expenses recorded for '+gap+' days');
+ $('note').textContent=soon.join(' · ');$('note').style.display=soon.length?'':'none';
+ const [y,m]=month.split('-'),prev=mk(new Date(y,m-2,1)),a=monthSums(month),b=monthSums(prev);
+ [...new Set([...Object.keys(a),...Object.keys(b)])].forEach(c=>{const x=a[c]||0,p=b[c]||0;row2('rlist',c,c,money(x)+' this month, '+money(p)+' last month'+(p?' ('+(x>=p?'up ':'down ')+Math.abs(Math.round((x-p)/p*100))+'%)':''),[])});
+ if(!$('rlist').children.length)row2('rlist',0,'Nothing to compare yet','',[]);
+}
+const uid2=()=>Date.now();
+$('gf').onsubmit=e=>{e.preventDefault();run(()=>save('goal'+uid2(),{name:$('gn').value,target:+$('gt').value,saved:0,by:$('gd').value}));$('gf').reset()};
+$('df').onsubmit=e=>{e.preventDefault();run(()=>save('debt'+uid2(),{type:$('dt').value,who:$('dn').value,amount:+$('da').value,due:$('dd').value}));$('df').reset()};
+$('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+ const rows=all('e').filter(([,v])=>mk(v.at)===month).map(([,v])=>[new Date(v.at).toLocaleDateString('en-GB'),q(v.name),q(v.cat),v.amount].join(','));
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeffDate,Name,Category,Amount\n'+rows.join('\n')],{type:'text/csv'}));a.download='budget-'+month+'.csv';a.click()};
+$('pdf').onclick=()=>print();
+const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p)))].join('.');
+$('pinsave').onclick=async()=>{const p=$('pinset').value;if(!/^\d{4,}$/.test(p)){$('pinmsg').textContent='Use at least 4 digits.';return}put('pin',await hash(p));$('pinset').value='';$('pinmsg').textContent='PIN set on this device.'};
+$('pinoff').onclick=()=>{put('pin','');$('pinmsg').textContent='PIN removed.'};
+$('unlock').onclick=async()=>{if(await hash($('pin').value)===pref('pin')){$('lock').hidden=true}else $('lockmsg').textContent='Wrong PIN.';$('pin').value=''};
+$('forgot').onclick=()=>{put('pin','');$('out').click();$('lock').hidden=true};
+if(pref('pin'))$('lock').hidden=false;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pref('pin'))$('lock').hidden=false});
+document.querySelectorAll('option').forEach(o=>o.setAttribute('value',o.value));
+$('lang').onclick=()=>{put('lang',pref('lang')==='am'?'en':'am');location.reload()};
+if(pref('lang')==='am'){
+ const T={'My Budget':'የእኔ በጀት','Money left':'ቀሪ ገንዘብ','Home':'መነሻ','Add':'ጨምር','Dashboard':'ማጠቃለያ','More':'ተጨማሪ','Settings':'ቅንብሮች','Categories':'ምድቦች','Add an expense':'ወጪ ጨምር','Add expense':'ወጪ ጨምር','Save changes':'ለውጦችን አስቀምጥ','Cancel':'ሰርዝ','Monthly bills':'ወርሃዊ ክፍያዎች','Monthly dashboard':'ወርሃዊ ማጠቃለያ','Category limits':'የምድብ ገደቦች','Save limit':'ገደብ አስቀምጥ','Change salary':'ደመወዝ ቀይር','Save salary':'ደመወዝ አስቀምጥ','Saving goals':'የቁጠባ ግቦች','Add goal':'ግብ ጨምር','Debts and loans':'ዕዳ እና ብድር','I owe':'ያለብኝ','I lent':'ያበደርኩት','Monthly report':'ወርሃዊ ሪፖርት','Sign in':'ግባ','Sign out':'ውጣ','Edit':'አስተካክል','Delete':'አጥፋ','Look':'ገጽታ','Food':'ምግብ','Transport':'ትራንስፖርት','House':'ቤት','Water':'ውሃ','Light':'መብራት','Saving':'ቁጠባ','God':'እግዚአብሔር','WiFi':'ዋይፋይ','Mobile Data':'ሞባይል ዳታ','Cloth/Shoes':'ልብስ/ጫማ','Emergency/Other Stuff':'ድንገተኛ/ሌላ'};
+ const P={'What did you buy?':'ምን ገዙ?','Amount':'መጠን','Person':'ሰው','Goal name':'የግብ ስም','Target amount':'የግብ መጠን'};
+ const tr=n=>{if(n.nodeType===3){const s=n.nodeValue.trim();if(T[s])n.nodeValue=n.nodeValue.replace(s,T[s]);else{const i=s.indexOf(' '),r=s.slice(i+1);if(i>0&&i<5&&T[r])n.nodeValue=n.nodeValue.replace(r,T[r])}}else if(n.nodeName!=='SCRIPT'){if(n.placeholder&&P[n.placeholder])n.placeholder=P[n.placeholder];n.childNodes.forEach(tr)}};
+ tr(document.body);new MutationObserver(l=>l.forEach(x=>x.addedNodes.forEach(tr))).observe(document.body,{childList:true,subtree:true});
+}
+addEventListener('offline',()=>document.querySelector('h1').textContent='💰 My Budget (offline)');
+addEventListener('online',()=>document.querySelector('h1').textContent='💰 My Budget');
+if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
 </script>
 </body>
 </html>
