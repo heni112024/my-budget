@@ -61,12 +61,14 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <section><h2>Add an expense</h2>
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
 <input id="date" type="date" aria-label="Date of expense" required>
-<select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><button disabled>Add expense</button></form>
+<select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><label style="flex-basis:100%"><input id="rep" type="checkbox" style="flex:none"> Repeat monthly (save as a bill)</label>
+<button id="addbtn" disabled>Add expense</button><button id="cancel" type="button" hidden>Cancel</button></form>
 <small id="msg" role="status"></small>
 <details style="margin-top:10px"><summary style="cursor:pointer">🧮 Calculator</summary>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><input id="calc" inputmode="decimal" placeholder="e.g. 120+45+30" aria-label="Calculation">
 <button type="button" data-op="+">+</button><button type="button" data-op="-">−</button><button type="button" data-op="*">×</button><button type="button" data-op="/">÷</button></div>
 <p>Total: <strong id="tot">0</strong></p><button type="button" id="use">Put total in Amount</button></details></section>
+<section><h2>Monthly bills</h2><ul id="bills"></ul><button type="button" id="all" hidden>Add all to this month</button></section>
 <section><h2>Category limits</h2>
 <form id="lf"><select id="lcat" aria-label="Limit category"></select><input id="lim" type="number" min="0" step="0.01" placeholder="Monthly limit" aria-label="Monthly limit" required><button disabled>Save limit</button></form>
 <small>Limits apply to every month. Save 0 to remove one.</small></section>
@@ -114,7 +116,8 @@ function render(){
   const li=el('li'),d=el('div',v.name),x=el('button','Delete');
   d.append(el('small',v.cat+', '+new Date(v.at).toLocaleDateString()));
   x.onclick=()=>run(()=>remove(id));
-  li.append(d,el('strong',money(v.amount)),x);return li}));
+  const ed=el('button','Edit');ed.style.color='var(--brand)';ed.onclick=()=>edit(id);
+  li.append(d,el('strong',money(v.amount)),ed,x);return li}));
  if(!shown.length)$('list').append(el('li',f?'No expenses in this category for this month.':'No expenses yet. Add your first one above.'));
  const row=(cells,tag)=>{const r=el('tr');r.append(...cells.map(c=>el(tag||'td',c)));return r};
  let total=0;const chart=[];
@@ -126,6 +129,7 @@ function render(){
   return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv)])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
+ bills();
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -159,7 +163,7 @@ show(false);
   try{await U.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('err').textContent='Could not sign in ('+x.code+').'}};
  $('out').onclick=()=>U.signOut(auth);
  U.onAuthStateChanged(auth,user=>{
-  if(stop)stop();data={};render();$('err').textContent='';show(!!user);
+  if(stop)stop();stopEdit();data={};render();$('err').textContent='';show(!!user);
   if(!user)return;
   const ref=k=>F.doc(db,'users',user.uid,'budget',k);
   save=(k,v)=>F.setDoc(ref(k),v);remove=k=>F.deleteDoc(ref(k));
@@ -178,8 +182,28 @@ document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{$('calc').value
 $('use').onclick=()=>{const n=total();if(n>0){$('amt').value=n;$('calc').value='';showTotal();$('amt').focus()}};
 $('sf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('s'+month,{amount:+$('sal').value})))$('sal').value=''};
 $('lf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('limit'+$('lcat').selectedIndex,{cat:$('lcat').value,limit:+$('lim').value})))$('lim').value=''};
+let editing=null;
+function stopEdit(){editing=null;$('name').value=$('amt').value='';$('rep').checked=false;$('addbtn').textContent='Add expense';$('cancel').hidden=true}
+function edit(id){const v=data[id];editing=id;$('name').value=v.name;$('amt').value=v.amount;$('cat').value=v.cat;$('date').value=mk(v.at)+'-'+String(new Date(v.at).getDate()).padStart(2,'0');
+ $('rep').checked=!!(v.bill&&data[v.bill]);$('addbtn').textContent='Save changes';$('cancel').hidden=false;$('ef').scrollIntoView({behavior:'smooth'});$('amt').focus()}
+$('cancel').onclick=stopEdit;
 $('ef').onsubmit=async e=>{e.preventDefault();const v={name:$('name').value.trim(),amount:+$('amt').value,cat:$('cat').value,at:+new Date($('date').value+'T12:00')};
- if(v.name&&await run(()=>save('e'+Date.now(),v))){month=mk(v.at);render();$('name').value=$('amt').value=''}};
+ if(!v.name)return;
+ const key=editing||'e'+Date.now(),old=data[key],bill=(old&&old.bill)||($('rep').checked?'bill'+Date.now():null);
+ if(bill)v.bill=bill;
+ if(await run(async()=>{if($('rep').checked)await save(bill,{name:v.name,amount:v.amount,cat:v.cat});await save(key,v)})){month=mk(v.at);stopEdit();render()}};
+function billList(){return Object.entries(data).filter(([k])=>k.startsWith('bill'))}
+function added(id){return Object.entries(data).some(([k,v])=>k[0]==='e'&&v.bill===id&&mk(v.at)===month)}
+const addBill=(id,b)=>run(()=>save('e'+Date.now()+id,{name:b.name,amount:b.amount,cat:b.cat,bill:id,at:+new Date((month===mk(Date.now())?today():month+'-01')+'T12:00')}));
+function bills(){
+ const all=billList();
+ $('bills').replaceChildren(...all.map(([id,b])=>{const li=el('li'),d=el('div',b.name),add=el('button',added(id)?'✓ Added':'Add'),x=el('button','Remove');
+  d.append(el('small',b.cat));add.disabled=added(id);add.onclick=()=>{add.disabled=true;addBill(id,b)};x.onclick=()=>run(()=>remove(id));
+  li.append(d,el('strong',money(b.amount)),add,x);return li}));
+ if(!all.length)$('bills').append(el('li','Tick “Repeat monthly” when adding an expense to save it here.'));
+ $('all').hidden=!all.some(([id])=>!added(id));
+}
+$('all').onclick=()=>billList().filter(([id])=>!added(id)).forEach(([id,b])=>addBill(id,b));
 </script>
 </body>
 </html>
