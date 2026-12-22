@@ -51,13 +51,13 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button></form><small id="err" role="status">Loading…</small></section>
 <p><select id="month" aria-label="Month"></select></p>
 <section class="hero" id="hero">
-<div>Money left</div><div id="left">ETB 0</div>
+<div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div id="left">ETB 0</div>
 <div class="track"><div id="fill"></div></div>
 <div id="summary">Loading your budget…</div>
 </section>
 <section><h2>Monthly dashboard</h2><div id="tiles"></div><div class="legend"><span style="--c:var(--brand)">Spent</span><span style="--c:var(--gold)">Saved</span><span style="--c:#e8665a">Salary (line)</span></div><div id="chart" style="overflow-x:auto"></div><div style="overflow-x:auto"><table id="dash" style="width:100%;text-align:right;white-space:nowrap;border-spacing:8px 4px"></table></div></section>
-<section><h2>Monthly salary</h2>
-<form id="sf"><input id="sal" type="number" min="0" step="0.01" placeholder="Your salary" aria-label="Salary" required><button disabled>Save salary</button></form></section>
+<section><details><summary style="cursor:pointer">Change salary</summary>
+<form id="sf"><input id="sal" type="number" min="0" step="0.01" placeholder="Your salary" aria-label="Salary" required><button disabled>Save salary</button></form></details></section>
 <section><h2>Add an expense</h2>
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
 <input id="date" type="date" aria-label="Date of expense" required>
@@ -71,14 +71,18 @@ li button{background:none;color:var(--bad);padding:4px 6px}
 <section><h2>Monthly bills</h2><ul id="bills"></ul><button type="button" id="all" hidden>Add all to this month</button></section>
 <section><h2>Category limits</h2>
 <form id="lf"><select id="lcat" aria-label="Limit category"></select><input id="lim" type="number" min="0" step="0.01" placeholder="Monthly limit" aria-label="Monthly limit" required><button disabled>Save limit</button></form>
-<small>Limits apply to every month. Save 0 to remove one.</small></section>
+<small>Limits apply to every month. Save 0 to remove one.</small>
+<details style="margin-top:8px"><summary style="cursor:pointer">Set all limits at once</summary>
+<form id="bulk"><input id="bulkin" placeholder="11 amounts, separated by spaces" aria-label="All limits" required><button disabled>Save all</button></form>
+<small id="bulkmsg">Order: God, Light, WiFi, Water, House, Transport, Mobile Data, Food, Cloth/Shoes, Emergency, Saving</small></details></section>
 <section><h2>Where it goes</h2><div id="cats"></div></section>
 <section><h2>Expenses</h2><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
 <script>
 const $=i=>document.getElementById(i);
-const money=n=>'ETB '+n.toLocaleString('en',{maximumFractionDigits:2});
+let hide=true;
+const money=n=>hide?'ETB ••••':'ETB '+n.toLocaleString('en',{maximumFractionDigits:2});
 let data={},save,remove;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 const mk=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -109,8 +113,7 @@ function render(){
  $('hero').classList.toggle('over',left<0);
  $('summary').textContent=salary?`Spent ${money(spent)} of ${money(salary)} (${Math.round(spent/salary*100)}%)${left<0?'. You are over budget.':''}`:'Enter your salary for this month.';
  const sums={};items.forEach(([,v])=>sums[v.cat]=(sums[v.cat]||0)+v.amount);
- const DEFAULTS=[2005,3000,1000,300,600,4500,600,4000,4000,3295,5000],limits={};
- [...$('cat').options].forEach((o,i)=>limits[o.value]=DEFAULTS[i]);
+ const limits={};
  Object.entries(data).forEach(([k,v])=>{if(k.startsWith('limit'))limits[v.cat]=v.limit});
  Object.keys(limits).forEach(c=>{if(!(limits[c]>0))delete limits[c]});
  const cats=[...new Set([...Object.keys(sums),...Object.keys(limits)])].sort((a,b)=>(sums[b]||0)-(sums[a]||0));
@@ -144,7 +147,7 @@ function draw(a,total){
  $('tiles').replaceChildren(...[['Total saved',money(total)],['Average spent a month',money(a.length?sum('sp')/a.length:0)],['Saving rate',(pay?Math.round(total/pay*100):0)+'%']].map(([t,v])=>{const d=el('div',t);d.append(el('b',v));return d}));
  if(!a.length){$('chart').textContent='Add a salary or expense to see your chart.';return}
  const svg=(t,at,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in at)e.setAttribute(k,at[k]);if(text!=null)e.textContent=text;return e};
- const W=Math.max(420,a.length*70+50),max=Math.max(1,...a.flatMap(d=>[d.pay,d.sp,d.sv]))*1.15,y=v=>190-v/max*180,short=v=>v.toLocaleString('en',{notation:'compact'}),step=(W-50)/a.length;
+ const W=Math.max(420,a.length*70+50),max=Math.max(1,...a.flatMap(d=>[d.pay,d.sp,d.sv]))*1.15,y=v=>190-v/max*180,short=v=>hide?'••':v.toLocaleString('en',{notation:'compact'}),step=(W-50)/a.length;
  const s=svg('svg',{viewBox:`0 0 ${W} 215`,width:'100%',style:`min-width:${W}px;font-size:11px`,role:'img','aria-label':'Spent, saved and salary by month'});
  for(let i=0;i<=4;i++){const v=max*i/4;s.append(svg('line',{x1:44,x2:W,y1:y(v),y2:y(v),style:'stroke:var(--line)'}),svg('text',{x:40,y:y(v)+4,'text-anchor':'end',style:'fill:var(--mute)'},short(v)))}
  const pts=[];
@@ -183,11 +186,15 @@ function total(){
  if(!/^(\d+\.?\d*|\.\d+)([+\-*\/](\d+\.?\d*|\.\d+))*$/.test(t))return null;
  const n=t.match(/[+\-]?[^+\-]+/g).reduce((s,p)=>{const sign=p[0]==='-'?-1:1,parts=p.replace(/^[+\-]/,'').split(/([*\/])/);let v=+parts[0];for(let i=1;i<parts.length;i+=2)v=parts[i]==='*'?v*parts[i+1]:v/parts[i+1];return s+sign*v},0);
  return isFinite(n)?Math.round(n*100)/100:null}
-const showTotal=()=>{const n=total();$('tot').textContent=n===null?($('calc').value?'check your numbers':'0'):money(n)};
+const showTotal=()=>{const n=total();$('tot').textContent=n===null?($('calc').value?'check your numbers':'0'):'ETB '+n.toLocaleString('en')};
 $('calc').oninput=showTotal;
 $('calc').onkeydown=e=>{if(e.key==='Enter')$('use').click()};
 document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{$('calc').value+=b.dataset.op;$('calc').focus();showTotal()});
 $('use').onclick=()=>{const n=total();if(n>0){$('amt').value=n;$('calc').value='';showTotal();$('amt').focus()}};
+$('bulk').onsubmit=async e=>{e.preventDefault();const n=$('bulkin').value.trim().split(/\s+/).map(x=>Number(x.replace(/,/g,''))),o=[...$('cat').options];
+ if(n.length!==o.length||n.some(x=>!(x>=0))){$('bulkmsg').textContent='Enter exactly '+o.length+' numbers, separated by spaces.';return}
+ if(await run(()=>Promise.all(o.map((c,i)=>save('limit'+i,{cat:c.value,limit:n[i]}))))){$('bulkin').value='';$('bulkmsg').textContent='All limits saved.'}};
+$('eye').onclick=()=>{hide=!hide;$('eye').textContent=hide?'👁️':'🙈';$('eye').setAttribute('aria-label',hide?'Show amounts':'Hide amounts');render();showTotal()};
 $('sf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('s'+month,{amount:+$('sal').value})))$('sal').value=''};
 $('lf').onsubmit=async e=>{e.preventDefault();if(await run(()=>save('limit'+$('lcat').selectedIndex,{cat:$('lcat').value,limit:+$('lim').value})))$('lim').value=''};
 let editing=null;
