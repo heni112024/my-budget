@@ -149,6 +149,8 @@ function render(){
   ring.style.setProperty('--c',l&&n>l?'var(--bad)':l&&n>=l*.8?'var(--gold)':'var(--brand)');
   ring.append(el('span',c.slice(0,i)));
   card.append(ring,el('div',c.slice(i+1)),el('strong',l?money(Math.abs(l-n))+(n>l?' over':' left'):money(n)),el('small',l?'of '+money(l):'spent, no limit'));
+  const d0=new Date(),dd=new Date(d0.getFullYear(),d0.getMonth()+1,0).getDate()-d0.getDate()+1;
+  if(month===mk(d0)&&l&&l>n){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
   card.onclick=()=>{$('filter').value=c;$('exp').open=true;render();$('exp').scrollIntoView({behavior:'smooth'})};
   return card}));
  const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].pop().value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
