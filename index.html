@@ -63,8 +63,9 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <body>
 <main>
 <h1>💰 My Budget</h1>
-<section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button></form><small id="err" role="status">Loading…</small></section>
+<section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button><button type="button" id="forgotpw" style="background:none;color:var(--brand)">Forgot password?</button></form><small id="err" role="status">Loading…</small></section>
 <p><select id="month" aria-label="Month"></select></p>
+<section data-tab="home" id="lo" style="display:none"></section>
 <section data-tab="home" id="note" style="display:none"></section>
 <section class="hero" id="hero">
 <div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div id="left">ETB 0</div><div id="days" style="background:#0003;border-radius:10px;padding:6px 12px;font-weight:600"></div></div>
@@ -122,6 +123,19 @@ function payFor(m){
  if(m>'2027-09')return null;
  const k=Object.keys(data).filter(k=>/^s\d{4}-\d\d$/.test(k)&&k.slice(1)<m).sort().pop();
  return k?data[k]:null}
+function moved(m){return data['left'+m]?data['left'+m].amount:0}
+function cin(m){const [y,mo]=m.split('-'),p=data['left'+mk(new Date(y,mo-2,1))];return p&&!p.goal?p.amount:0}
+function leftover(left){
+ const t=new Date(),end=new Date(t.getFullYear(),t.getMonth()+1,0).getDate()-t.getDate()<=2,k='left'+month,done=data[k],box=$('lo');
+ const goals=Object.entries(data).filter(([i])=>i.startsWith('goal')),b=(txt,f)=>{const x=el('button',txt);x.type='button';x.onclick=()=>{x.disabled=true;f()};return x};
+ box.style.display=done||(left>0&&(month<mk(t)||(month===mk(t)&&end)))?'':'none';
+ if(done){const g=done.goal&&data[done.goal];
+  box.replaceChildren(el('div',money(done.amount)+(done.goal?' moved to '+(g?g.name:'a deleted goal'):' carried to next month')),b('Undo',()=>run(async()=>{if(g)await save(done.goal,{...g,saved:g.saved-done.amount});await remove(k)})));return}
+ const sel=el('select');sel.append(...goals.map(([i,g])=>{const o=el('option',g.name);o.value=i;return o}));
+ box.replaceChildren(el('h2','Leftover: '+money(left)),b('Carry to next month',()=>run(()=>save(k,{amount:left}))));
+ if(goals.length)box.append(' ',sel,' ',b('Move to goal',()=>run(async()=>{const g=data[sel.value];await save(k,{amount:left,goal:sel.value});await save(sel.value,{...g,saved:g.saved+left})})));
+ else box.append(el('small','Add a saving goal under More to move money into it.'));
+}
 function render(){
  const months=new Set([month]),now=new Date();
  for(let i=-12;i<=12;i++)months.add(mk(new Date(now.getFullYear(),now.getMonth()+i,1)));
@@ -131,7 +145,7 @@ function render(){
  $('month').value=month;
  const pay=payFor(month),salary=pay?pay.amount:0;
  const items=Object.entries(data).filter(([k,v])=>k[0]==='e'&&mk(v.at)===month).sort((a,b)=>b[1].at-a[1].at);
- const spent=items.reduce((s,[,v])=>s+v.amount,0),left=salary-spent;
+ const spent=items.reduce((s,[,v])=>s+v.amount,0),left=salary+cin(month)-spent-moved(month);
  $('left').textContent=money(left);
  const td=new Date(),n=new Date(td.getFullYear(),td.getMonth()+1,0).getDate()-td.getDate();
  $('days').hidden=month!==mk(td);
@@ -150,7 +164,8 @@ function render(){
   ring.append(el('span',c.slice(0,i)));
   card.append(ring,el('div',c.slice(i+1)),el('strong',l?money(Math.abs(l-n))+(n>l?' over':' left'):money(n)),el('small',l?'of '+money(l):'spent, no limit'));
   const d0=new Date(),dd=new Date(d0.getFullYear(),d0.getMonth()+1,0).getDate()-d0.getDate()+1;
-  if(month===mk(d0)&&l&&l>n){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
+  if(month===mk(d0)&&l&&l>n&&!/House|Light|WiFi/.test(c)){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
+  if(/House|Light|WiFi/.test(c)){card.querySelector('strong').textContent=n>0?'Paid ✓':'Not paid yet';card.querySelector('small').textContent=n>0?money(n)+(l&&n>l?' ('+money(n-l)+' over)':''):(l?money(l)+' due':'')}
   card.onclick=()=>{$('filter').value=c;$('exp').open=true;render();$('exp').scrollIntoView({behavior:'smooth'})};
   return card}));
  const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].pop().value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
@@ -171,10 +186,10 @@ function render(){
   if(!data['s'+m]&&!ex.length&&!(p&&m===mk(Date.now())))return[];
   const sum=f=>ex.filter(f).reduce((s,v)=>s+v.amount,0),sv=sum(v=>v.cat.includes('Saving')),sp=sum(v=>!v.cat.includes('Saving')),pay=p?p.amount:0;
   total+=sv;chart.unshift({m,pay,sp,sv});
-  return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv)])]});
+  return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv+cin(m)-moved(m))])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
- bills();extra();
+ bills();extra();leftover(left);
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -207,6 +222,8 @@ show(false);
  $('in').onsubmit=async e=>{e.preventDefault();$('err').textContent='Signing in…';
   try{await U.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value);$('pw').value=''}catch(x){$('err').textContent='Could not sign in ('+x.code+').'}};
  $('out').onclick=()=>U.signOut(auth);
+ $('forgotpw').onclick=async()=>{const m=$('em').value.trim();if(!m){$('err').textContent='Type your email first, then tap Forgot password.';return}
+  try{await U.sendPasswordResetEmail(auth,m);$('err').textContent='If that email has an account, a reset link was sent. Check Spam too.'}catch(x){$('err').textContent='Could not send the link ('+x.code+').'}};
  U.onAuthStateChanged(auth,user=>{
   if(stop)stop();stopEdit();data={};render();$('err').textContent='';show(!!user);
   if(!user)return;
