@@ -65,6 +65,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <h1>💰 My Budget</h1>
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button><button type="button" id="forgotpw" style="background:none;color:var(--brand)">Forgot password?</button></form><small id="err" role="status">Loading…</small></section>
 <p><select id="month" aria-label="Month"></select></p>
+<section data-tab="dash"><h2>Daily spending</h2><select id="dayf" aria-label="Category" style="width:100%"><option value="">All categories</option></select><div id="daychart" style="overflow-x:auto"></div><p id="dayinfo"></p></section>
 <section data-tab="home" id="lo" style="display:none"></section>
 <section data-tab="home" id="note" style="display:none"></section>
 <section class="hero" id="hero">
@@ -189,7 +190,7 @@ function render(){
   return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv+cin(m)-moved(m))])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
- bills();extra();leftover(left);
+ bills();extra();leftover(left);dayChart();
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -316,6 +317,21 @@ $('unlock').onclick=async()=>{if(await hash($('pin').value)===pref('pin')){$('lo
 $('forgot').onclick=()=>{put('pin','');$('out').click();$('lock').hidden=true};
 if(pref('pin'))$('lock').hidden=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pref('pin'))$('lock').hidden=false});
+$('dayf').append(...[...$('cat').options].map(o=>{const x=el('option',o.value);x.value=o.value;return x}));
+$('dayf').onchange=()=>dayChart();
+function dayChart(){
+ const f=$('dayf').value,[y,m]=month.split('-'),count=new Date(y,m,0).getDate(),sum=Array(count).fill(0);
+ Object.entries(data).forEach(([k,v])=>{if(k[0]==='e'&&mk(v.at)===month&&(f?v.cat===f:!v.cat.includes('Saving')))sum[new Date(v.at).getDate()-1]+=v.amount});
+ const total=sum.reduce((a,b)=>a+b,0),used=sum.filter(x=>x).length,max=Math.max(1,...sum),W=count*22;
+ const svg=(t,a,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e};
+ const s=svg('svg',{viewBox:`0 0 ${W} 150`,width:'100%',style:`min-width:${W}px;font-size:10px`,role:'img','aria-label':'Spending per day'});
+ const info=i=>$('dayinfo').textContent=(i+1)+'/'+m+': '+money(sum[i]);
+ sum.forEach((v,i)=>{const g=svg('g',{style:'cursor:pointer'}),bh=v/max*120;
+  g.append(svg('rect',{x:i*22,y:0,width:22,height:150,style:'fill:transparent'}),svg('rect',{x:i*22+3,y:130-bh,width:16,height:Math.max(bh,1),rx:3,style:'fill:var(--brand)'}),svg('text',{x:i*22+11,y:144,'text-anchor':'middle',style:'fill:var(--mute)'},i+1));
+  g.onclick=()=>info(i);s.append(g)});
+ $('daychart').replaceChildren(s);
+ $('dayinfo').textContent=total?'Total '+money(total)+', average '+money(total/used)+' on days you spent. Tap a bar for that day.':'Nothing spent for this choice in this month.';
+}
 document.querySelectorAll('option').forEach(o=>o.setAttribute('value',o.value));
 $('lang').onclick=()=>{put('lang',pref('lang')==='am'?'en':'am');location.reload()};
 if(pref('lang')==='am'){
