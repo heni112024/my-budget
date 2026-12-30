@@ -78,7 +78,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <form id="sf"><input id="sal" type="number" min="0" step="0.01" placeholder="Your salary" aria-label="Salary" required><button disabled>Save salary</button></form></details></section>
 <section><h2>Add an expense</h2>
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
-<input id="date" type="date" aria-label="Date of expense" required>
+<input id="date" type="date" min="2026-12-01" aria-label="Date of expense" required>
 <select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><label style="flex-basis:100%"><input id="rep" type="checkbox" style="flex:none"> Repeat monthly (save as a bill)</label>
 <button id="addbtn" disabled>Add expense</button><button id="cancel" type="button" hidden>Cancel</button></form>
 <small id="msg" role="status"></small>
@@ -142,7 +142,7 @@ function render(){
  for(let i=-12;i<=12;i++)months.add(mk(new Date(now.getFullYear(),now.getMonth()+i,1)));
  Object.entries(data).forEach(([k,v])=>{if(k[0]==='e')months.add(mk(v.at));if(/^s\d/.test(k))months.add(k.slice(1))});
  if(data.salary)months.add('2026-12');
- $('month').replaceChildren(...[...months].sort().reverse().map(m=>{const o=el('option',new Date(m+'-15').toLocaleDateString('en',{month:'long',year:'numeric'}));o.value=m;return o}));
+ $('month').replaceChildren(...[...months].filter(m=>m>='2026-12').sort().map(m=>{const o=el('option',new Date(m+'-15').toLocaleDateString('en',{month:'long',year:'numeric'}));o.value=m;return o}));
  $('month').value=month;
  const pay=payFor(month),salary=pay?pay.amount:0;
  const items=Object.entries(data).filter(([k,v])=>k[0]==='e'&&mk(v.at)===month).sort((a,b)=>b[1].at-a[1].at);
@@ -182,7 +182,7 @@ function render(){
  if(!shown.length)$('list').append(el('li',f?'No expenses in this category for this month.':'No expenses yet. Add your first one above.'));
  const row=(cells,tag)=>{const r=el('tr');r.append(...cells.map(c=>el(tag||'td',c)));return r};
  let total=0;const chart=[];
- const rows=[...months].sort().reverse().flatMap(m=>{
+ const rows=[...months].filter(m=>m>='2026-12').sort().reverse().flatMap(m=>{
   const p=payFor(m),ex=Object.entries(data).filter(([k,v])=>k[0]==='e'&&mk(v.at)===m).map(([,v])=>v);
   if(!data['s'+m]&&!ex.length&&!(p&&m===mk(Date.now())))return[];
   const sum=f=>ex.filter(f).reduce((s,v)=>s+v.amount,0),sv=sum(v=>v.cat.includes('Saving')),sp=sum(v=>!v.cat.includes('Saving')),pay=p?p.amount:0;
