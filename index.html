@@ -64,7 +64,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <main>
 <h1>💰 My Budget</h1>
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button><button type="button" id="forgotpw" style="background:none;color:var(--brand)">Forgot password?</button></form><small id="err" role="status">Loading…</small></section>
-<p><select id="month" aria-label="Month"></select></p>
+<p><span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><button type="button" id="mprev" aria-label="Previous month">‹</button><strong id="mlabel"></strong><button type="button" id="mnext" aria-label="Next month">›</button></span><select id="month" aria-label="Month" style="display:none"></select></p>
 <section data-tab="dash"><h2>Daily spending</h2><select id="dayf" aria-label="Category" style="width:100%"><option value="">All categories</option></select><div id="daychart" style="overflow-x:auto"></div><p id="dayinfo"></p></section>
 <section data-tab="home" id="lo" style="display:none"></section>
 <section data-tab="home" id="note" style="display:none"></section>
@@ -127,6 +127,8 @@ function payFor(m){
  return k?data[k]:null}
 function moved(m){return data['left'+m]?data['left'+m].amount:0}
 function cin(m){const [y,mo]=m.split('-'),p=data['left'+mk(new Date(y,mo-2,1))];return p&&!p.goal?p.amount:0}
+function monthNav(){const s=$('month'),i=s.selectedIndex;$('mlabel').textContent=s.options[i].textContent;
+ [['mprev',-1],['mnext',1]].forEach(([id,step])=>{const o=s.options[i+step];$(id).disabled=!o;$(id).onclick=()=>{s.value=o.value;s.onchange()}})}
 function prevOf(m){const [y,mo]=m.split('-');return mk(new Date(y,mo-2,1))}
 function inc(m){return Object.entries(data).reduce((s,[k,v])=>s+(k.startsWith('inc')&&mk(v.at)===m?v.amount:0),0)}
 function limitsFor(m){const l={};Object.entries(data).forEach(([k,v])=>{if(k.startsWith('limit'))l[v.cat]=v.limit});
@@ -137,16 +139,16 @@ function incomeList(){
 }
 function leftover(){
  incomeList();
- const P=prevOf(month),k='left'+P,done=data[k],box=$('lo');
+ const P=month,k='left'+P,done=data[k],box=$('lo');
  const spent={};let total=0;Object.entries(data).forEach(([i,v])=>{if(i[0]==='e'&&mk(v.at)===P){spent[v.cat]=(spent[v.cat]||0)+v.amount;total+=v.amount}});
  const pay=payFor(P),cash=(pay?pay.amount:0)+inc(P)+cin(P)-total,name=new Date(P+'-15').toLocaleDateString('en',{month:'long'});
  const b=(txt,f)=>{const x=el('button',txt);x.type='button';x.onclick=f;return x};
- box.style.display=P>='2026-12'&&month<=mk(Date.now())&&(done||cash>0)?'':'none';
+ box.style.display=month<mk(Date.now())&&(done||cash>0)?'':'none';
  if(box.style.display)return;
  if(done){const g=done.goal&&data[done.goal];
-  box.replaceChildren(el('div',money(done.amount)+' from '+name+(done.goal?' moved to '+(g?g.name:'a deleted goal'):' carried over')),b('Undo',()=>run(async()=>{if(g)await save(done.goal,{...g,saved:g.saved-done.amount});await remove(k)})));return}
+  box.replaceChildren(el('div',money(done.amount)+' from '+name+(done.goal?' moved to '+(g?g.name:'a deleted goal'):' carried to next month')),b('Undo',()=>run(async()=>{if(g)await save(done.goal,{...g,saved:g.saved-done.amount});await remove(k)})));return}
  const lim=limitsFor(P),rows=[...$('cat').options].map(o=>o.value).map(c=>[c,Math.round(((lim[c]||0)-(spent[c]||0))*100)/100]).filter(r=>r[1]>0);
- box.replaceChildren(el('h2','Left from '+name+': '+money(cash)),el('small','Tick the categories to carry and change the amounts if you like.'));
+ box.replaceChildren(el('h2','Left in '+name+': '+money(cash)),el('small','Tick the categories to carry and change the amounts if you like.'));
  const picks=rows.map(([c,n])=>{const row=el('label'),t=el('input'),q=el('input'),s=el('span',c+' ('+money(n)+' left)');
   row.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';t.type='checkbox';t.style.flex='none';s.style.flex='1';
   q.type=hide?'password':'number';q.inputMode='decimal';q.value=n;q.style.cssText='flex:none;width:100px';q.setAttribute('aria-label','Amount from '+c);
@@ -212,7 +214,7 @@ function render(){
   return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv+cin(m)-moved(m))])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
- bills();extra();leftover(left);dayChart();
+ bills();extra();leftover(left);dayChart();monthNav();
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -317,7 +319,8 @@ function extra(){
  const soon=[];
  all('debt').sort((a,b)=>a[1].due.localeCompare(b[1].due)).forEach(([id,v])=>{const days=Math.ceil((new Date(v.due+'T23:59')-now)/864e5)-1;
   if(days<=3)soon.push('⏰ '+v.who+(days<0?' is overdue':' is due in '+days+' day(s)'));
-  row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[[v.type==='lent'?'Paid back ✓':'Paid ✓',()=>settle(id,v)]])});
+  const dr=row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[[v.type==='lent'?'Paid back ✓':'Paid ✓',()=>settle(id,v)]]);
+  if(v.type==='lent'){const x=v.exp&&data[v.exp];if(x)dr.append(el('small','Taken from '+x.cat));else takeLater(dr,id,v)}});
  const last=Math.max(0,...all('e').map(([,v])=>v.at).filter(t=>t<=Date.now()+432e5)),gap=Math.floor((Date.now()-last)/864e5);
  if(last&&gap>=3)soon.unshift('📝 No expenses recorded for '+gap+' days');
  $('note').textContent=soon.join(' · ');$('note').style.display=soon.length?'':'none';
@@ -330,7 +333,11 @@ $('gf').onsubmit=e=>{e.preventDefault();run(()=>save('goal'+uid2(),{name:$('gn')
 $('dc').append(...[...$('cat').options].map(o=>{const x=el('option','From '+o.value);x.value=o.value;return x}));
 $('dt').onchange=()=>$('dc').hidden=$('dt').value!=='lent';
 $('df').onsubmit=e=>{e.preventDefault();const t=Date.now(),id='debt'+t,v={type:$('dt').value,who:$('dn').value,amount:+$('da').value,due:$('dd').value};
- run(async()=>{if(v.type==='lent'){v.exp='e'+t;await save(v.exp,{name:'Lent to '+v.who,amount:v.amount,cat:$('dc').value,at:t})}await save(id,v)});$('df').reset();$('dc').hidden=true};
+ run(async()=>{if(v.type==='lent'){v.exp='e'+t;await save(v.exp,{name:'Lent to '+v.who,amount:v.amount,cat:$('dc').value,at:t})}await save(id,v);month=mk(t);render()});$('df').reset();$('dc').hidden=true};
+function takeLater(box,id,v){const s=el('select'),b=el('button','Take from balance');b.type='button';
+ s.append(...[...$('cat').options].map(o=>{const x=el('option',o.value);x.value=o.value;return x}));
+ b.onclick=()=>{b.disabled=true;const t=Date.now();run(async()=>{await save('e'+t,{name:'Lent to '+v.who,amount:v.amount,cat:s.value,at:t});await save(id,{...v,exp:'e'+t});month=mk(t);render()})};
+ box.append(el('small','Not taken from your balance yet:'),s,b)}
 function settle(id,v){if(!confirm(v.type==='lent'?'Paid back? The money returns to your balance.':'Mark as paid and remove?'))return;
  run(async()=>{if(v.exp){const x=data[v.exp];if(x&&mk(x.at)===mk(Date.now()))await remove(v.exp);else if(x)await save('inc'+Date.now(),{name:'Paid back by '+v.who,amount:v.amount,at:Date.now()})}await remove(id)})}
 $('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
