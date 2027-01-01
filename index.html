@@ -98,7 +98,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <section><details id="exp"><summary style="cursor:pointer;font-weight:600">📋 Expenses (tap to show or hide)</summary><select id="filter" aria-label="Filter by category" style="width:100%"><option value="">All categories</option></select><p id="ftot"></p><ul id="list"></ul></details></section>
 <section data-tab="set"><h2>Look</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-color="green">Green</button><button type="button" data-color="blue">Blue</button><button type="button" data-color="purple">Purple</button><button type="button" id="dark">🌙 Dark mode</button></div></section>
 <section data-tab="more"><h2>Saving goals</h2><form id="gf"><input id="gn" placeholder="Goal name" required><input id="gt" type="number" min="1" placeholder="Target amount" required><input id="gd" type="month" aria-label="Target month" required><button>Add goal</button></form><ul id="goals"></ul></section>
-<section data-tab="more"><h2>Debts and loans</h2><form id="df"><select id="dt"><option value="owe">I owe</option><option value="lent">I lent</option></select><input id="dn" placeholder="Person" required><input id="da" type="number" min="1" placeholder="Amount" required><input id="dd" type="date" aria-label="Due date" required><button>Add</button></form><ul id="debts"></ul></section>
+<section data-tab="more"><h2>Debts and loans</h2><form id="df"><select id="dt"><option value="owe">I owe</option><option value="lent">I lent</option></select><input id="dn" placeholder="Person" required><select id="dc" aria-label="Take from category" hidden></select><input id="da" type="number" min="1" placeholder="Amount" required><input id="dd" type="date" aria-label="Due date" required><button>Add</button></form><ul id="debts"></ul></section>
 <section data-tab="more" id="report"><h2>Monthly report</h2><ul id="rlist"></ul><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="csv">Download for Excel</button><button type="button" id="pdf">Save as PDF</button></div></section>
 <section data-tab="set"><h2>App lock and language</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><input id="pinset" type="password" inputmode="numeric" placeholder="New 4+ digit PIN"><button type="button" id="pinsave">Set PIN</button><button type="button" id="pinoff">Remove PIN</button><button type="button" id="lang">አማርኛ / English</button></div><small id="pinmsg"></small></section>
 <button id="out" type="button" hidden>Sign out</button>
@@ -185,7 +185,7 @@ function render(){
   ring.style.setProperty('--p',(l?Math.min(100,n/l*100):0)+'%');
   ring.style.setProperty('--c',l&&n>l?'var(--bad)':l&&n>=l*.8?'var(--gold)':'var(--brand)');
   ring.append(el('span',c.slice(0,i)));
-  card.append(ring,el('div',c.slice(i+1)),el('strong',l?money(Math.abs(l-n))+(n>l?' over':' left'):money(n)),el('small',l?'of '+money(l):'spent, no limit'));
+  card.append(ring,el('div',c.slice(i+1)),el('strong',l?money(Math.abs(l-n))+(n>l?' over':' left'):money(n)),el('small',l?money(n)+' paid of '+money(l):money(n)+' paid'));
   const d0=new Date(),dd=new Date(d0.getFullYear(),d0.getMonth()+1,0).getDate()-d0.getDate()+1;
   if(month===mk(d0)&&l&&l>n&&!/House|Light|WiFi/.test(c)){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
   if(/House|Light|WiFi/.test(c)){card.querySelector('strong').textContent=(l?l-n<2:n>0)?'Paid ✓':n>0?money(l-n)+' left':'Not paid yet';card.querySelector('small').textContent=l?money(n)+' paid of '+money(l)+(n>l?' ('+money(n-l)+' over)':''):money(n)+' paid'}
@@ -317,7 +317,7 @@ function extra(){
  const soon=[];
  all('debt').sort((a,b)=>a[1].due.localeCompare(b[1].due)).forEach(([id,v])=>{const days=Math.ceil((new Date(v.due+'T23:59')-now)/864e5)-1;
   if(days<=3)soon.push('⏰ '+v.who+(days<0?' is overdue':' is due in '+days+' day(s)'));
-  row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[['Paid ✓',()=>confirm('Mark as paid and remove?')&&run(()=>remove(id))]])});
+  row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[[v.type==='lent'?'Paid back ✓':'Paid ✓',()=>settle(id,v)]])});
  const last=Math.max(0,...all('e').map(([,v])=>v.at).filter(t=>t<=Date.now()+432e5)),gap=Math.floor((Date.now()-last)/864e5);
  if(last&&gap>=3)soon.unshift('📝 No expenses recorded for '+gap+' days');
  $('note').textContent=soon.join(' · ');$('note').style.display=soon.length?'':'none';
@@ -327,7 +327,12 @@ function extra(){
 }
 const uid2=()=>Date.now();
 $('gf').onsubmit=e=>{e.preventDefault();run(()=>save('goal'+uid2(),{name:$('gn').value,target:+$('gt').value,saved:0,by:$('gd').value}));$('gf').reset()};
-$('df').onsubmit=e=>{e.preventDefault();run(()=>save('debt'+uid2(),{type:$('dt').value,who:$('dn').value,amount:+$('da').value,due:$('dd').value}));$('df').reset()};
+$('dc').append(...[...$('cat').options].map(o=>{const x=el('option','From '+o.value);x.value=o.value;return x}));
+$('dt').onchange=()=>$('dc').hidden=$('dt').value!=='lent';
+$('df').onsubmit=e=>{e.preventDefault();const t=Date.now(),id='debt'+t,v={type:$('dt').value,who:$('dn').value,amount:+$('da').value,due:$('dd').value};
+ run(async()=>{if(v.type==='lent'){v.exp='e'+t;await save(v.exp,{name:'Lent to '+v.who,amount:v.amount,cat:$('dc').value,at:t})}await save(id,v)});$('df').reset();$('dc').hidden=true};
+function settle(id,v){if(!confirm(v.type==='lent'?'Paid back? The money returns to your balance.':'Mark as paid and remove?'))return;
+ run(async()=>{if(v.exp){const x=data[v.exp];if(x&&mk(x.at)===mk(Date.now()))await remove(v.exp);else if(x)await save('inc'+Date.now(),{name:'Paid back by '+v.who,amount:v.amount,at:Date.now()})}await remove(id)})}
 $('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
  const rows=all('e').filter(([,v])=>mk(v.at)===month).map(([,v])=>[new Date(v.at).toLocaleDateString('en-GB'),q(v.name),q(v.cat),v.amount].join(','));
  const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeffDate,Name,Category,Amount\n'+rows.join('\n')],{type:'text/csv'}));a.download='budget-'+month+'.csv';a.click()};
