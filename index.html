@@ -154,6 +154,7 @@ function limitsFor(m){const l={};Object.entries(data).forEach(([k,v])=>{if(k.sta
  l['💵 Other Income']=inc(m);
  const p=data['left'+prevOf(m)];if(p&&!p.goal&&p.cats)for(const c in p.cats)l[c]=(l[c]||0)+p.cats[c];
  Object.entries(data).forEach(([k,v])=>{if(k.startsWith('move')&&v.m===m){l[v.from]=(l[v.from]||0)-v.amount;l[v.to]=(l[v.to]||0)+v.amount}});
+ const out=data['left'+m];if(out&&out.cats)for(const c in out.cats)l[c]=(l[c]||0)-out.cats[c];
  for(const c in l)if(!(l[c]>0))delete l[c];return l}
 function incomeList(){
  $('incs').replaceChildren(...Object.entries(data).filter(([k,v])=>k.startsWith('inc')&&mk(v.at)===month).map(([id,v])=>{const li=el('li'),d=el('div',v.name),x=el('button','Delete');x.type='button';d.append(el('small',new Date(v.at).toLocaleDateString()));x.onclick=()=>confirm('Delete this income?')&&run(()=>remove(id));li.append(d,el('strong',money(v.amount)),x);return li}));
@@ -180,7 +181,7 @@ function leftover(){
   if(sum>cash+.001){msg.textContent='That is more than the money left ('+money(cash)+').';return null}return{cats,amount:sum}};
  box.append(b('Carry selected',()=>{const c=chosen();if(c)run(()=>save(k,c))}));
  if(goals.length){const sel=el('select');sel.append(...goals.map(([i,g])=>{const o=el('option',g.name);o.value=i;return o}));
-  box.append(' ',sel,' ',b('Move selected to goal',()=>{const c=chosen();if(c)run(async()=>{const g=data[sel.value];await save(k,{amount:c.amount,goal:sel.value});await save(sel.value,{...g,saved:g.saved+c.amount})})}))}
+  box.append(' ',sel,' ',b('Move selected to goal',()=>{const c=chosen();if(c)run(async()=>{const g=data[sel.value];await save(k,{amount:c.amount,goal:sel.value,cats:c.cats});await save(sel.value,{...g,saved:g.saved+c.amount})})}))}
  if(!rows.length)box.append(el('small','No category with a limit has money left.'));
  box.append(msg);
 }
@@ -201,6 +202,7 @@ function render(){
  $('fill').style.width=(salary?Math.min(100,spent/salary*100):spent?100:0)+'%';
  $('hero').classList.toggle('over',left<0);
  $('summary').textContent=salary?`Spent ${money(spent)} of ${money(salary)} (${Math.round(spent/salary*100)}%). ${left<0?'Over budget by '+money(-left):money(left)+' left'}.`:'Enter your salary for this month.';
+ const co=data['left'+month];if(co)$('summary').textContent+=' ↪ '+money(co.amount)+(co.goal?' moved to a goal.':' carried over to next month.');
  const sums={};items.forEach(([,v])=>sums[v.cat]=(sums[v.cat]||0)+v.amount);
  const limits=limitsFor(month);
  $('cats').replaceChildren(...[...$('cat').options].map(o=>{
@@ -213,6 +215,7 @@ function render(){
   if(month===mk(d0)&&l&&l>n&&!/House|Light|WiFi/.test(c)){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
   if(/House|Light|WiFi/.test(c)){card.querySelector('strong').textContent=(l?l-n<2:n>0)?'Paid ✓':n>0?money(l-n)+' left':'Not paid yet';card.querySelector('small').textContent=l?money(n)+' paid of '+money(l)+(n>l?' ('+money(n-l)+' over)':''):money(n)+' paid'}
   if(c.includes('Other Income')){const have=l||0;card.querySelector('strong').textContent=money(Math.abs(have-n))+(n>have?' over':' left');card.querySelector('small').textContent=money(n)+' paid of '+money(have)}
+  const out=data['left'+month],moved_=out&&out.cats&&out.cats[c];if(moved_){const tag=el('div','↪ '+money(moved_)+(out.goal?' to goal':' carried over'));tag.style.cssText='font-size:.85rem;font-weight:600;color:var(--gold)';card.append(tag)}
   card.onclick=()=>{$('filter').value=c;$('exp').open=true;render();$('exp').scrollIntoView({behavior:'smooth'})};
   return card}));
  const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].find(o=>o.value.includes('Saving')).value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
