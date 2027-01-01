@@ -333,10 +333,11 @@ $('gf').onsubmit=e=>{e.preventDefault();run(()=>save('goal'+uid2(),{name:$('gn')
 $('dc').append(...[...$('cat').options].map(o=>{const x=el('option','From '+o.value);x.value=o.value;return x}));
 $('dt').onchange=()=>$('dc').hidden=$('dt').value!=='lent';
 $('df').onsubmit=e=>{e.preventDefault();const t=Date.now(),id='debt'+t,v={type:$('dt').value,who:$('dn').value,amount:+$('da').value,due:$('dd').value};
- run(async()=>{if(v.type==='lent'){v.exp='e'+t;await save(v.exp,{name:'Lent to '+v.who,amount:v.amount,cat:$('dc').value,at:t})}await save(id,v);month=mk(t);render()});$('df').reset();$('dc').hidden=true};
+ run(async()=>{if(v.type==='lent'){v.exp='e'+t;await save(v.exp,{name:'Lent to '+v.who,amount:v.amount,cat:$('dc').value,at:lendAt()})}await save(id,v);render()});$('df').reset();$('dc').hidden=true};
+function lendAt(){const now=mk(Date.now());if(month===now)return Date.now();const [y,m]=month.split('-');return +new Date(y,month<now?m:m-1,month<now?0:1,12)}
 function takeLater(box,id,v){const s=el('select'),b=el('button','Take from balance');b.type='button';
  s.append(...[...$('cat').options].map(o=>{const x=el('option',o.value);x.value=o.value;return x}));
- b.onclick=()=>{b.disabled=true;const t=Date.now();run(async()=>{await save('e'+t,{name:'Lent to '+v.who,amount:v.amount,cat:s.value,at:t});await save(id,{...v,exp:'e'+t});month=mk(t);render()})};
+ b.onclick=()=>{b.disabled=true;const t=Date.now();run(async()=>{await save('e'+t,{name:'Lent to '+v.who,amount:v.amount,cat:s.value,at:lendAt()});await save(id,{...v,exp:'e'+t});render()})};
  box.append(el('small','Not taken from your balance yet:'),s,b)}
 function settle(id,v){if(!confirm(v.type==='lent'?'Paid back? The money returns to your balance.':'Mark as paid and remove?'))return;
  run(async()=>{if(v.exp){const x=data[v.exp];if(x&&mk(x.at)===mk(Date.now()))await remove(v.exp);else if(x)await save('inc'+Date.now(),{name:'Paid back by '+v.who,amount:v.amount,at:Date.now()})}await remove(id)})}
