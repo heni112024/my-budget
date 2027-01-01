@@ -339,9 +339,9 @@ function extra(){
   const d=row2('goals',id,g.name,money(g.saved)+' of '+money(g.target)+(left?', save '+money(left/n)+' a month until '+g.by:', reached 🎉'),[['+ Save',()=>{const x=+prompt('Amount to add to this goal');if(x>0)run(()=>save(id,{...g,saved:g.saved+x}))}],['✕',()=>confirm('Delete goal?')&&run(()=>remove(id))]]);
   const b=el('div',null,'pb');b.style.width=Math.min(100,g.saved/g.target*100)+'%';d.append(b)});
  const soon=[];
- all('debt').sort((a,b)=>a[1].due.localeCompare(b[1].due)).forEach(([id,v])=>{const days=Math.ceil((new Date(v.due+'T23:59')-now)/864e5)-1;
+ all('debt').sort((a,b)=>a[1].due.localeCompare(b[1].due)).forEach(([id,v])=>{if(v.type==='lent'&&mk(v.exp&&data[v.exp]?data[v.exp].at:+id.slice(4))!==month)return;
+  const days=Math.ceil((new Date(v.due+'T23:59')-now)/864e5)-1;
   if(days<=3)soon.push('⏰ '+v.who+(days<0?' is overdue':' is due in '+days+' day(s)'));
-  if(v.type==='lent'&&mk(v.exp&&data[v.exp]?data[v.exp].at:+id.slice(4))!==month)return;
   const dr=row2('debts',id,(v.type==='owe'?'I owe ':'I lent ')+v.who,money(v.amount)+', due '+v.due+(days<0?' (overdue)':''),[[v.type==='lent'?'Paid back ✓':'Paid ✓',()=>settle(id,v)]]);
   if(v.type==='lent'){const x=v.exp&&data[v.exp];if(x)dr.append(el('small','Taken from '+x.cat));else takeLater(dr,id,v)}});
  const last=Math.max(0,...all('e').map(([,v])=>v.at).filter(t=>t<=Date.now()+432e5)),gap=Math.floor((Date.now()-last)/864e5);
