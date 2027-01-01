@@ -57,7 +57,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 :root[data-c=blue]{--brand:#1d5fc4}:root[data-c=blue][data-theme=dark]{--brand:#7db1ff}
 :root[data-c=purple]{--brand:#6b3fb5}:root[data-c=purple][data-theme=dark]{--brand:#bfa0ff}
 #lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-content:center;gap:10px;padding:20px}#lock[hidden]{display:none}.pb{height:8px;border-radius:4px;background:var(--brand)}
-@media print{nav,#fab,[data-tab]:not(#report),#login{display:none!important}#report{display:block!important}}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}nav,#fab,[data-tab]:not(#report),#login{display:none!important}#report{display:block!important}}
 </style>
 </head>
 <body>
@@ -100,7 +100,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <section data-tab="set"><h2>Look</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-color="green">Green</button><button type="button" data-color="blue">Blue</button><button type="button" data-color="purple">Purple</button><button type="button" id="dark">🌙 Dark mode</button></div></section>
 <section data-tab="more"><h2>Saving goals</h2><form id="gf"><input id="gn" placeholder="Goal name" required><input id="gt" type="number" min="1" placeholder="Target amount" required><input id="gd" type="month" aria-label="Target month" required><button>Add goal</button></form><ul id="goals"></ul></section>
 <section data-tab="more"><h2>Debts and loans</h2><form id="df"><select id="dt"><option value="owe">I owe</option><option value="lent">I lent</option></select><input id="dn" placeholder="Person" required><select id="dc" aria-label="Take from category" hidden></select><input id="da" type="number" min="1" placeholder="Amount" required><input id="dd" type="date" aria-label="Due date" required><button>Add</button></form><ul id="debts"></ul></section>
-<section data-tab="more" id="report"><h2>Monthly report</h2><ul id="rlist"></ul><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="csv">Download for Excel</button><button type="button" id="pdf">Save as PDF</button></div></section>
+<section data-tab="more" id="report"><h2>Monthly report</h2><div id="rlist"></div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="csv">Download for Excel</button><button type="button" id="pdf">Save as PDF</button></div></section>
 <section data-tab="set"><h2>App lock and language</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><input id="pinset" type="password" inputmode="numeric" placeholder="New 4+ digit PIN"><button type="button" id="pinsave">Set PIN</button><button type="button" id="pinoff">Remove PIN</button><button type="button" id="lang">አማርኛ / English</button></div><small id="pinmsg"></small></section>
 <button id="out" type="button" hidden>Sign out</button>
 </main>
@@ -347,9 +347,30 @@ function extra(){
  const last=Math.max(0,...all('e').map(([,v])=>v.at).filter(t=>t<=Date.now()+432e5)),gap=Math.floor((Date.now()-last)/864e5);
  if(last&&gap>=3)soon.unshift('📝 No expenses recorded for '+gap+' days');
  $('note').textContent=soon.join(' · ');$('note').style.display=soon.length?'':'none';
- const [y,m]=month.split('-'),prev=mk(new Date(y,m-2,1)),a=monthSums(month),b=monthSums(prev);
- [...new Set([...Object.keys(a),...Object.keys(b)])].forEach(c=>{const x=a[c]||0,p=b[c]||0;row2('rlist',c,c,money(x)+' this month, '+money(p)+' last month'+(p?' ('+(x>=p?'up ':'down ')+Math.abs(Math.round((x-p)/p*100))+'%)':''),[])});
- if(!$('rlist').children.length)row2('rlist',0,'Nothing to compare yet','',[]);
+ report();
+}
+const COL=['#1c9c7e','#f2b63d','#6c63d9','#e8665a','#3a8de0','#d763a8','#8fbf3f','#f08a3c','#35bcd0','#a4795a','#8a97a0','#c9b200'];
+function report(){
+ const [y,m]=month.split('-'),prev=mk(new Date(y,m-2,1)),now=monthSums(month),old=monthSums(prev),opts=[...$('cat').options].map(o=>o.value);
+ const cats=Object.keys(now).sort((a,b)=>now[b]-now[a]),total=cats.reduce((s,c)=>s+now[c],0),before=Object.values(old).reduce((s,v)=>s+v,0);
+ const open=new Set([...$('rlist').querySelectorAll('details[open]')].map(d=>d.dataset.c)),box=$('rlist');box.replaceChildren();
+ if(!cats.length){box.append(el('p','Nothing recorded for this month yet.'));return}
+ const trend=(x,p)=>p?(x>=p?'▲ ':'▼ ')+Math.abs(Math.round((x-p)/p*100))+'% vs last month':'new this month';
+ const head=el('div');head.style.cssText='text-align:center;margin-bottom:10px';
+ const big=el('div',money(total));big.style.cssText='font-size:1.8rem;font-weight:800';
+ head.append(el('small','Total recorded'),big,el('small',trend(total,before)));
+ const svg=(t,a,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e};
+ const pie=svg('svg',{viewBox:'-105 -105 210 210',width:'100%',style:'max-width:260px;display:block;margin:0 auto 14px',role:'img','aria-label':'Spending by category'});
+ const color=c=>COL[Math.max(0,opts.indexOf(c))%COL.length],pt=f=>[100*Math.sin(f*2*Math.PI),-100*Math.cos(f*2*Math.PI)].join(' ');
+ let at=0;cats.forEach(c=>{const f=now[c]/total,s=f>.999?svg('circle',{r:100}):svg('path',{d:`M0 0 L${pt(at)} A100 100 0 ${f>.5?1:0} 1 ${pt(at+f)} Z`});
+  s.style.cssText='fill:'+color(c)+';stroke:var(--card);stroke-width:2';s.append(svg('title',{},c+' '+Math.round(f*100)+'%'));pie.append(s);at+=f});
+ box.append(head,pie);
+ cats.forEach(c=>{const d=el('details'),s=el('summary'),dot=el('span'),name=el('span',c+' · '+Math.round(now[c]/total*100)+'%'),bar=el('div',null,'pb');
+  d.dataset.c=c;d.open=open.has(c);d.style.cssText='border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px';
+  s.style.cssText='display:flex;gap:8px;align-items:center;cursor:pointer';dot.style.cssText='width:12px;height:12px;border-radius:50%;background:'+color(c);name.style.flex='1';
+  s.append(dot,name,el('strong',money(now[c])));bar.style.cssText='margin:8px 0 4px;width:'+now[c]/total*100+'%;background:'+color(c);
+  const ul=el('ul');all('e').filter(([,v])=>v.cat===c&&mk(v.at)===month).sort((a,b)=>a[1].at-b[1].at).forEach(([,v])=>{const li=el('li'),n=el('div',v.name);n.append(el('small',new Date(v.at).toLocaleDateString('en-GB')));li.append(n,el('strong',money(v.amount)));ul.append(li)});
+  d.append(s,bar,el('small',trend(now[c],old[c])),ul);box.append(d)});
 }
 const uid2=()=>Date.now();
 $('gf').onsubmit=e=>{e.preventDefault();run(()=>save('goal'+uid2(),{name:$('gn').value,target:+$('gt').value,saved:0,by:$('gd').value}));$('gf').reset()};
@@ -367,7 +388,7 @@ function settle(id,v){if(!confirm(v.type==='lent'?'Paid back? The money returns 
 $('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
  const rows=all('e').filter(([,v])=>mk(v.at)===month).map(([,v])=>[new Date(v.at).toLocaleDateString('en-GB'),q(v.name),q(v.cat),v.amount].join(','));
  const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeffDate,Name,Category,Amount\n'+rows.join('\n')],{type:'text/csv'}));a.download='budget-'+month+'.csv';a.click()};
-$('pdf').onclick=()=>print();
+$('pdf').onclick=()=>{$('rlist').querySelectorAll('details').forEach(d=>d.open=true);print()};
 const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p)))].join('.');
 $('pinsave').onclick=async()=>{const p=$('pinset').value;if(!/^\d{4,}$/.test(p)){$('pinmsg').textContent='Use at least 4 digits.';return}put('pin',await hash(p));$('pinset').value='';$('pinmsg').textContent='PIN set on this device.'};
 $('pinoff').onclick=()=>{put('pin','');$('pinmsg').textContent='PIN removed.'};
