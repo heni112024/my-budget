@@ -66,7 +66,8 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <section id="login" hidden><h2>Sign in</h2><form id="in"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button>Sign in</button><button type="button" id="forgotpw" style="background:none;color:var(--brand)">Forgot password?</button></form><small id="err" role="status">Loading…</small></section>
 <p><span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><button type="button" id="mprev" aria-label="Previous month">‹</button><strong id="mlabel"></strong><button type="button" id="mnext" aria-label="Next month">›</button></span><select id="month" aria-label="Month" style="display:none"></select></p>
 <section data-tab="dash"><h2>Daily spending</h2><select id="dayf" aria-label="Category" style="width:100%"><option value="">All categories</option></select><div id="daychart" style="overflow-x:auto"></div><p id="dayinfo"></p></section>
-<section data-tab="home" id="lo" style="display:none"></section>
+<section data-tab="home" id="cover" style="display:none"></section>
+<section data-tab="home" id="lo" style="display:none"><details><summary style="cursor:pointer;font-weight:600">🔁 Carry to next month</summary><div id="lobox"></div></details></section>
 <section data-tab="home" id="note" style="display:none"></section>
 <section class="hero" id="hero">
 <div style="display:flex;justify-content:space-between;align-items:center"><span>Money left</span><button type="button" id="eye" aria-label="Show amounts" style="background:none;color:inherit;font-size:1.4rem;padding:0">👁️</button></div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><div id="left">ETB 0</div><div id="days" style="background:#0003;border-radius:10px;padding:6px 12px;font-weight:600"></div></div>
@@ -79,7 +80,7 @@ body:has(#login:not([hidden])) nav,body:has(#login:not([hidden])) #fab,body[data
 <section><h2>Add an expense</h2>
 <form id="ef"><input id="name" placeholder="What did you buy?" aria-label="Expense name" maxlength="80" required><input id="amt" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount" required>
 <input id="date" type="date" min="2026-12-01" aria-label="Date of expense" required>
-<select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option></select><label style="flex-basis:100%"><input id="rep" type="checkbox" style="flex:none"> Repeat monthly (save as a bill)</label>
+<select id="cat" aria-label="Category"><option>🙏 God</option><option>💡 Light</option><option>📶 WiFi</option><option>💧 Water</option><option>🏠 House</option><option>🚌 Transport</option><option>📱 Mobile Data</option><option>🍲 Food</option><option>👕 Cloth/Shoes</option><option>🚨 Emergency/Other Stuff</option><option>🐷 Saving</option><option>💵 Other Income</option></select><label style="flex-basis:100%"><input id="rep" type="checkbox" style="flex:none"> Repeat monthly (save as a bill)</label>
 <button id="addbtn" disabled>Add expense</button><button id="cancel" type="button" hidden>Cancel</button></form>
 <small id="msg" role="status"></small>
 <details style="margin-top:10px"><summary style="cursor:pointer">🧮 Calculator</summary>
@@ -114,7 +115,7 @@ let data={},save,remove;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 const mk=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 let month=mk(Date.now());
-$('lcat').append(...[...$('cat').options].map(o=>el('option',o.value)));
+$('lcat').append(...[...$('cat').options].filter(o=>!o.value.includes('Other Income')).map(o=>el('option',o.value)));
 const today=()=>mk(Date.now())+'-'+String(new Date().getDate()).padStart(2,'0');
 $('date').value=today();
 $('filter').append(...[...$('cat').options].map(o=>el('option',o.value)));
@@ -129,22 +130,42 @@ function moved(m){return data['left'+m]?data['left'+m].amount:0}
 function cin(m){const [y,mo]=m.split('-'),p=data['left'+mk(new Date(y,mo-2,1))];return p&&!p.goal?p.amount:0}
 function monthNav(){const s=$('month'),i=s.selectedIndex;$('mlabel').textContent=s.options[i].textContent;
  [['mprev',-1],['mnext',1]].forEach(([id,step])=>{const o=s.options[i+step];$(id).disabled=!o;$(id).onclick=()=>{s.value=o.value;s.onchange()}})}
+function cover(){
+ const box=$('cover'),m=month,lim=limitsFor(m),sp=monthSums(m),names=[...$('cat').options].map(o=>o.value),r=x=>Math.round(x*100)/100;
+ const over=names.filter(c=>lim[c]&&r((sp[c]||0)-lim[c])>0),donors=names.filter(c=>r((lim[c]||0)-(sp[c]||0))>0);
+ const moves=Object.entries(data).filter(([k,v])=>k.startsWith('move')&&v.m===m);
+ box.style.display=over.length||moves.length?'':'none';
+ const btn=(t,f)=>{const b=el('button',t);b.type='button';b.onclick=f;return b};
+ box.replaceChildren(el('h2','Cover overspending'));
+ over.forEach(to=>{const need=r(sp[to]-lim[to]),row=el('div'),sel=el('select'),q=el('input'),msg=el('small');
+  row.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px';
+  row.append(el('strong',to+' is over by '+money(need)));row.firstChild.style.flexBasis='100%';
+  if(!donors.length){row.append(el('small','No other category has money left.'));box.append(row);return}
+  const free=c=>r(lim[c]-(sp[c]||0));
+  sel.append(...donors.map(c=>{const o=el('option',c+' ('+money(free(c))+' left)');o.value=c;return o}));
+  q.type=hide?'password':'number';q.inputMode='decimal';q.setAttribute('aria-label','Amount to take');
+  const fill=()=>q.value=Math.min(need,free(sel.value));sel.onchange=fill;fill();
+  row.append(sel,q,btn('Take',()=>{const a=+q.value;if(!(a>0&&a<=free(sel.value))){msg.textContent='Enter an amount up to what is left there.';return}run(()=>save('move'+Date.now(),{m,from:sel.value,to,amount:a}))}),msg);box.append(row)});
+ moves.forEach(([id,v])=>{const p=el('div',money(v.amount)+' from '+v.from+' to '+v.to+' ');p.append(btn('Undo',()=>run(()=>remove(id))));box.append(p)});
+}
 function prevOf(m){const [y,mo]=m.split('-');return mk(new Date(y,mo-2,1))}
 function inc(m){return Object.entries(data).reduce((s,[k,v])=>s+(k.startsWith('inc')&&mk(v.at)===m?v.amount:0),0)}
 function limitsFor(m){const l={};Object.entries(data).forEach(([k,v])=>{if(k.startsWith('limit'))l[v.cat]=v.limit});
+ l['💵 Other Income']=inc(m);
  const p=data['left'+prevOf(m)];if(p&&!p.goal&&p.cats)for(const c in p.cats)l[c]=(l[c]||0)+p.cats[c];
+ Object.entries(data).forEach(([k,v])=>{if(k.startsWith('move')&&v.m===m){l[v.from]=(l[v.from]||0)-v.amount;l[v.to]=(l[v.to]||0)+v.amount}});
  for(const c in l)if(!(l[c]>0))delete l[c];return l}
 function incomeList(){
  $('incs').replaceChildren(...Object.entries(data).filter(([k,v])=>k.startsWith('inc')&&mk(v.at)===month).map(([id,v])=>{const li=el('li'),d=el('div',v.name),x=el('button','Delete');x.type='button';d.append(el('small',new Date(v.at).toLocaleDateString()));x.onclick=()=>confirm('Delete this income?')&&run(()=>remove(id));li.append(d,el('strong',money(v.amount)),x);return li}));
 }
 function leftover(){
  incomeList();
- const P=month,k='left'+P,done=data[k],box=$('lo');
+ const P=month,k='left'+P,done=data[k],box=$('lobox'),sec=$('lo');
  const spent={};let total=0;Object.entries(data).forEach(([i,v])=>{if(i[0]==='e'&&mk(v.at)===P){spent[v.cat]=(spent[v.cat]||0)+v.amount;total+=v.amount}});
  const pay=payFor(P),cash=(pay?pay.amount:0)+inc(P)+cin(P)-total,name=new Date(P+'-15').toLocaleDateString('en',{month:'long'});
  const b=(txt,f)=>{const x=el('button',txt);x.type='button';x.onclick=f;return x};
- box.style.display=month<mk(Date.now())&&(done||cash>0)?'':'none';
- if(box.style.display)return;
+ sec.style.display=month<mk(Date.now())&&(done||cash>0)?'':'none';
+ if(sec.style.display)return;
  if(done){const g=done.goal&&data[done.goal];
   box.replaceChildren(el('div',money(done.amount)+' from '+name+(done.goal?' moved to '+(g?g.name:'a deleted goal'):' carried to next month')),b('Undo',()=>run(async()=>{if(g)await save(done.goal,{...g,saved:g.saved-done.amount});await remove(k)})));return}
  const lim=limitsFor(P),rows=[...$('cat').options].map(o=>o.value).map(c=>[c,Math.round(((lim[c]||0)-(spent[c]||0))*100)/100]).filter(r=>r[1]>0);
@@ -191,9 +212,10 @@ function render(){
   const d0=new Date(),dd=new Date(d0.getFullYear(),d0.getMonth()+1,0).getDate()-d0.getDate()+1;
   if(month===mk(d0)&&l&&l>n&&!/House|Light|WiFi/.test(c)){const pd=el('div',money((l-n)/dd)+(c.includes('Saving')?' to save a day':' a day'));pd.style.cssText='color:var(--brand);font-weight:600;font-size:.85rem';card.append(pd)}
   if(/House|Light|WiFi/.test(c)){card.querySelector('strong').textContent=(l?l-n<2:n>0)?'Paid ✓':n>0?money(l-n)+' left':'Not paid yet';card.querySelector('small').textContent=l?money(n)+' paid of '+money(l)+(n>l?' ('+money(n-l)+' over)':''):money(n)+' paid'}
+  if(c.includes('Other Income')){const have=l||0;card.querySelector('strong').textContent=money(Math.abs(have-n))+(n>have?' over':' left');card.querySelector('small').textContent=money(n)+' paid of '+money(have)}
   card.onclick=()=>{$('filter').value=c;$('exp').open=true;render();$('exp').scrollIntoView({behavior:'smooth'})};
   return card}));
- const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].pop().value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
+ const t0=new Date(),dl=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate()-t0.getDate()+1,sc=[...$('cat').options].find(o=>o.value.includes('Saving')).value,keep=Math.max(0,(limits[sc]||0)-(sums[sc]||0)),free=left-keep;
  $('daily').textContent=month!==mk(t0)||!salary?'':free>0?'You can spend '+money(free/dl)+' a day'+(keep?', after keeping your saving target':''):'Nothing left to spend per day';
  const f=$('filter').value,shown=f?items.filter(([,v])=>v.cat===f):items;
  $('ftot').textContent='Total: '+money(shown.reduce((s,[,v])=>s+v.amount,0))+' ('+shown.length+(shown.length===1?' expense)':' expenses)');
@@ -214,7 +236,7 @@ function render(){
   return[row([new Date(m+'-15').toLocaleDateString('en',{month:'short',year:'numeric'}),money(pay),money(sp),money(sv),money(pay-sp-sv+cin(m)-moved(m))])]});
  $('dash').replaceChildren(row(['Month','Salary','Spent','Saved','Left'],'th'),...rows,row(['Total saved','','',money(total),''],'th'));
  draw(chart,total);
- bills();extra();leftover(left);dayChart();monthNav();
+ bills();extra();leftover(left);cover();dayChart();monthNav();
 }
 function draw(a,total){
  const sum=k=>a.reduce((s,d)=>s+d[k],0),pay=sum('pay');
@@ -268,7 +290,7 @@ $('calc').oninput=showTotal;
 $('calc').onkeydown=e=>{if(e.key==='Enter')$('use').click()};
 document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{$('calc').value+=b.dataset.op;$('calc').focus();showTotal()});
 $('use').onclick=()=>{const n=total();if(n>0){$('amt').value=n;$('calc').value='';showTotal();$('amt').focus()}};
-$('bulk').onsubmit=async e=>{e.preventDefault();const n=$('bulkin').value.trim().split(/\s+/).map(x=>Number(x.replace(/,/g,''))),o=[...$('cat').options];
+$('bulk').onsubmit=async e=>{e.preventDefault();const n=$('bulkin').value.trim().split(/\s+/).map(x=>Number(x.replace(/,/g,''))),o=[...$('cat').options].filter(c=>!c.value.includes('Other Income'));
  if(n.length!==o.length||n.some(x=>!(x>=0))){$('bulkmsg').textContent='Enter exactly '+o.length+' numbers, separated by spaces.';return}
  if(await run(()=>Promise.all(o.map((c,i)=>save('limit'+i,{cat:c.value,limit:n[i]}))))){$('bulkin').value='';$('bulkmsg').textContent='All limits saved.'}};
 $('eye').onclick=()=>{hide=!hide;$('eye').textContent=hide?'👁️':'🙈';$('eye').setAttribute('aria-label',hide?'Show amounts':'Hide amounts');render();showTotal()};
@@ -370,7 +392,7 @@ function dayChart(){
 document.querySelectorAll('option').forEach(o=>o.setAttribute('value',o.value));
 $('lang').onclick=()=>{put('lang',pref('lang')==='am'?'en':'am');location.reload()};
 if(pref('lang')==='am'){
- const T={'My Budget':'የእኔ በጀት','Money left':'ቀሪ ገንዘብ','Home':'መነሻ','Add':'ጨምር','Dashboard':'ማጠቃለያ','More':'ተጨማሪ','Settings':'ቅንብሮች','Categories':'ምድቦች','Add an expense':'ወጪ ጨምር','Add expense':'ወጪ ጨምር','Save changes':'ለውጦችን አስቀምጥ','Cancel':'ሰርዝ','Monthly bills':'ወርሃዊ ክፍያዎች','Monthly dashboard':'ወርሃዊ ማጠቃለያ','Category limits':'የምድብ ገደቦች','Save limit':'ገደብ አስቀምጥ','Change salary':'ደመወዝ ቀይር','Save salary':'ደመወዝ አስቀምጥ','Saving goals':'የቁጠባ ግቦች','Add goal':'ግብ ጨምር','Debts and loans':'ዕዳ እና ብድር','I owe':'ያለብኝ','I lent':'ያበደርኩት','Monthly report':'ወርሃዊ ሪፖርት','Sign in':'ግባ','Sign out':'ውጣ','Edit':'አስተካክል','Delete':'አጥፋ','Look':'ገጽታ','Food':'ምግብ','Transport':'ትራንስፖርት','House':'ቤት','Water':'ውሃ','Light':'መብራት','Saving':'ቁጠባ','God':'እግዚአብሔር','WiFi':'ዋይፋይ','Mobile Data':'ሞባይል ዳታ','Cloth/Shoes':'ልብስ/ጫማ','Emergency/Other Stuff':'ድንገተኛ/ሌላ'};
+ const T={'My Budget':'የእኔ በጀት','Money left':'ቀሪ ገንዘብ','Home':'መነሻ','Add':'ጨምር','Dashboard':'ማጠቃለያ','More':'ተጨማሪ','Settings':'ቅንብሮች','Categories':'ምድቦች','Add an expense':'ወጪ ጨምር','Add expense':'ወጪ ጨምር','Save changes':'ለውጦችን አስቀምጥ','Cancel':'ሰርዝ','Monthly bills':'ወርሃዊ ክፍያዎች','Monthly dashboard':'ወርሃዊ ማጠቃለያ','Category limits':'የምድብ ገደቦች','Save limit':'ገደብ አስቀምጥ','Change salary':'ደመወዝ ቀይር','Save salary':'ደመወዝ አስቀምጥ','Saving goals':'የቁጠባ ግቦች','Add goal':'ግብ ጨምር','Debts and loans':'ዕዳ እና ብድር','I owe':'ያለብኝ','I lent':'ያበደርኩት','Monthly report':'ወርሃዊ ሪፖርት','Sign in':'ግባ','Sign out':'ውጣ','Edit':'አስተካክል','Delete':'አጥፋ','Look':'ገጽታ','Food':'ምግብ','Transport':'ትራንስፖርት','House':'ቤት','Water':'ውሃ','Light':'መብራት','Saving':'ቁጠባ','Other Income':'ሌላ ገቢ','God':'እግዚአብሔር','WiFi':'ዋይፋይ','Mobile Data':'ሞባይል ዳታ','Cloth/Shoes':'ልብስ/ጫማ','Emergency/Other Stuff':'ድንገተኛ/ሌላ'};
  const P={'What did you buy?':'ምን ገዙ?','Amount':'መጠን','Person':'ሰው','Goal name':'የግብ ስም','Target amount':'የግብ መጠን'};
  const tr=n=>{if(n.nodeType===3){const s=n.nodeValue.trim();if(T[s])n.nodeValue=n.nodeValue.replace(s,T[s]);else{const i=s.indexOf(' '),r=s.slice(i+1);if(i>0&&i<5&&T[r])n.nodeValue=n.nodeValue.replace(r,T[r])}}else if(n.nodeName!=='SCRIPT'){if(n.placeholder&&P[n.placeholder])n.placeholder=P[n.placeholder];n.childNodes.forEach(tr)}};
  tr(document.body);new MutationObserver(l=>l.forEach(x=>x.addedNodes.forEach(tr))).observe(document.body,{childList:true,subtree:true});
@@ -379,6 +401,7 @@ addEventListener('offline',()=>document.querySelector('h1').textContent='💰 My
 addEventListener('online',()=>document.querySelector('h1').textContent='💰 My Budget');
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
+$('list').closest('section').after($('cover'),$('lo'));
 $('idate').value=today();
 $('if').onsubmit=async e=>{e.preventDefault();const v={name:$('iname').value.trim(),amount:+$('iamt').value,at:+new Date($('idate').value+'T12:00')};
  if(v.name&&await run(()=>save('inc'+Date.now(),v))){month=mk(v.at);$('if').reset();$('idate').value=today();render()}};
